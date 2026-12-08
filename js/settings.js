@@ -125,7 +125,7 @@ async function importFlow(file, ctx) {
   const run = async (mode) => {
     try {
       await db.importAll(backup, mode); await load(); applyTheme();
-      sheet.close(); toast(mode === 'replace' ? 'Backup restored' : 'Backup merged'); ctx.rerender();
+      sheet.close(); toast((mode === 'replace' ? 'Backup restored' : 'Backup merged') + (state.repaired ? ' · duplicate groups/exercises combined' : '')); ctx.rerender();
     } catch (e) { toast(e.message || 'Import failed'); }
   };
   const sheet = openSheet('Import backup', h('div', { class: 'stack' },

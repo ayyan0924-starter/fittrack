@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { uid } from './util.js';
 import { normEx } from './calc.js';
-import { migrate } from './strength.js';
+import { migrate, dedupeLibrary } from './strength.js';
 
 export const DEFAULT_MEASUREMENTS = [
   { key: 'chest', label: 'Chest' },
@@ -30,7 +30,9 @@ export async function load() {
   DATA_STORES.forEach((s, i) => { state[s] = rows[i]; });
   state.settings = { ...DEFAULT_SETTINGS };
   for (const r of rows[rows.length - 1]) state.settings[r.key] = r.value;
+  state.repaired = null;
   await upgradeIfNeeded();
+  await repairDuplicates();
 }
 
 /**
@@ -45,6 +47,17 @@ async function upgradeIfNeeded() {
   await db.putMany(m.changed);
   Object.assign(state, { groups: m.groups, exercises: m.exercises, entries: m.entries, goals: m.goals });
   if (legacy) state.upgraded = { exercises: m.changed.exercises.length, entries: m.changed.entries.length, goals: m.changed.goals.length };
+}
+
+/** Merge same-named muscle groups / exercises (e.g. after merging a backup into a fresh install). */
+async function repairDuplicates() {
+  const d = dedupeLibrary(state);
+  if (!d.needed) return;
+  await db.saveSnapshot('Before merging duplicate muscle groups / exercises', backupData());
+  await db.putMany(d.put);
+  for (const [store, ids] of Object.entries(d.del)) for (const id of ids) await db.del(store, id);
+  for (const k of ['groups', 'exercises', 'entries', 'goals', 'plans', 'templates', 'prs']) state[k] = d.data[k];
+  state.repaired = { groups: d.del.groups.length, exercises: d.del.exercises.length };
 }
 
 export async function save(store, obj) {

@@ -199,4 +199,31 @@ t('full stack − plates: fewer plates removed is heavier (PRs, targets)', () =>
   const r2 = s.evalTarget({ metric: 'sets', exerciseId: 'tp', unit: 'minus', target: 3, reps: 10, w: 1 }, E, { start: '2026-12-01', end: '2026-12-31' });
   assert.equal(r2.done, 1);
 });
+t('duplicate groups/exercises (merge into fresh install) are combined; history re-pointed', () => {
+  const data = {
+    groups: [{ id: 'gA', name: 'Chest', order: 0 }, { id: 'gB', name: 'chest ', order: 0 }, { id: 'gC', name: 'Back', order: 1 }, { id: 'gD', name: 'Back', order: 1 }],
+    exercises: [{ id: 'x1', name: 'Bench Press', groupId: 'gB', unit: 'kg' }, { id: 'x2', name: 'bench press', groupId: 'gA', unit: 'kg' }],
+    entries: [{ id: 'e1', type: 'gym', exerciseId: 'x1', groupId: 'gB', date: '2026-12-07', setList: [{ reps: 8, w: 60 }] },
+      { id: 'e2', type: 'gym', exerciseId: 'x1', groupId: 'gB', date: '2026-12-07', setList: [{ reps: 8, w: 60 }] },
+      { id: 'e3', type: 'gym', exerciseId: 'x2', groupId: 'gA', date: '2026-12-08', setList: [{ reps: 5, w: 80 }] }],
+    goals: [{ id: 'g1', metric: 'sets', groupId: 'gA', target: 5 }],
+    plans: [{ id: 'day:x', kind: 'day', items: [{ metric: 'sets', groupId: 'gD', target: 8 }] },
+      { id: 'sched:x', kind: 'schedule', days: { 1: { type: 'push', items: [{ metric: 'sets', exerciseId: 'x2', target: 3 }] }, 2: null } }],
+    templates: [{ id: 't1', name: 'Push', items: [{ metric: 'sets', groupId: 'gA', target: 4 }] }],
+    prs: [{ id: 'x1:kg', exerciseId: 'x1', unit: 'kg', w: 70, reps: 5, setAt: 1 }, { id: 'x2:kg', exerciseId: 'x2', unit: 'kg', w: 90, reps: 1, setAt: 9 }],
+  };
+  const d = s.dedupeLibrary(data);
+  assert.ok(d.needed);
+  assert.deepEqual(d.data.groups.map((g) => g.id).sort(), ['gA', 'gD']); // the copies with more history win
+  assert.deepEqual(d.data.exercises.map((x) => x.id), ['x1']);
+  assert.ok(d.data.entries.every((e) => e.exerciseId === 'x1' && e.groupId === 'gA'));
+  assert.equal(d.data.goals[0].groupId, 'gA');
+  assert.equal(d.data.plans[0].items[0].groupId, 'gD');
+  assert.equal(d.data.plans[1].days[1].items[0].exerciseId, 'x1');
+  assert.equal(d.data.templates[0].items[0].groupId, 'gA');
+  assert.deepEqual(d.data.prs.map((p) => [p.id, p.w]), [['x1:kg', 90]]); // most recently set PR kept
+  assert.deepEqual(d.del, { groups: ['gB', 'gC'], exercises: ['x2'], prs: ['x2:kg'] });
+  assert.ok(!s.dedupeLibrary(d.data).needed, 'idempotent');
+  assert.ok(!s.dedupeLibrary({ groups: [{ id: 'a', name: 'Chest' }], exercises: [] }).needed);
+});
 console.log(`\n${n} strength unit tests passed`);

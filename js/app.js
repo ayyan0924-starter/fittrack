@@ -51,6 +51,7 @@ async function start() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   window.addEventListener('hashchange', route);
   route();
+  if (state.repaired) toast(`Merged ${state.repaired.groups + state.repaired.exercises} duplicate muscle groups / exercises`, 4000);
   if (state.upgraded) toast(`Upgraded: ${state.upgraded.exercises} exercises added to your library`, 4000);
 
   // Ask the browser to keep our data (Safari grants this to Home Screen apps).

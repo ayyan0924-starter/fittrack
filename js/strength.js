@@ -254,3 +254,70 @@ export function migrate(data, { uid }) {
   const needed = Object.values(changed).some((a) => a.length > 0);
   return { groups, exercises, entries, goals, changed, needed };
 }
+
+// ---------- duplicate repair ----------
+/**
+ * Merge muscle groups / exercises that share a name (ignoring capitals and spaces), e.g. after
+ * merging a backup into a fresh install that already had the default groups. The copy with the
+ * most history wins; every log, goal, plan, template and PR is pointed at it. Pure; idempotent.
+ * Returns {needed, put: {store: [records]}, del: {store: [ids]}, data}.
+ */
+export function dedupeLibrary(data) {
+  const put = { groups: [], exercises: [], entries: [], goals: [], plans: [], templates: [], prs: [] };
+  const del = { groups: [], exercises: [], prs: [] };
+  const entries = data.entries || [], goals = data.goals || [], plans = data.plans || [], templates = data.templates || [];
+  const items = () => [...goals, ...plans.flatMap((p) => (p.kind === 'schedule' ? Object.values(p.days || {}).flatMap((d) => d?.items || []) : p.items || [])), ...templates.flatMap((t) => t.items || [])];
+  const pick = (list, uses) => {
+    const keyOf = (x) => (x.unassigned ? '\u0000unassigned' : normEx(x.name));
+    const by = new Map();
+    for (const x of list) { const k = keyOf(x); if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+    const map = new Map();
+    for (const same of by.values()) {
+      if (same.length < 2) continue;
+      const keep = [...same].sort((a, b) => uses(b.id) - uses(a.id) || (a.order ?? 0) - (b.order ?? 0) || (a.createdAt || 0) - (b.createdAt || 0))[0];
+      for (const x of same) if (x !== keep) map.set(x.id, keep.id);
+    }
+    return map;
+  };
+  const its = items();
+  const gUses = (id) => (data.exercises || []).filter((x) => x.groupId === id).length * 1000 + entries.filter((e) => e.groupId === id).length + its.filter((t) => t.groupId === id).length;
+  const gMap = pick(data.groups || [], gUses);
+  const xUses = (id) => entries.filter((e) => e.exerciseId === id).length * 1000 + its.filter((t) => t.exerciseId === id).length + (data.prs || []).filter((p) => p.exerciseId === id).length;
+  const xMap = pick(data.exercises || [], xUses);
+  if (!gMap.size && !xMap.size) return { needed: false, put, del, data };
+
+  const fix = (o) => {
+    let n = o;
+    if (o.groupId && gMap.has(o.groupId)) n = { ...n, groupId: gMap.get(o.groupId) };
+    if (o.exerciseId && xMap.has(o.exerciseId)) n = { ...n, exerciseId: xMap.get(o.exerciseId) };
+    return n;
+  };
+  const fixItems = (arr) => { let ch = false; const out = (arr || []).map((t) => { const n = fix(t); if (n !== t) ch = true; return n; }); return [out, ch]; };
+
+  const groups = (data.groups || []).filter((g) => { if (gMap.has(g.id)) { del.groups.push(g.id); return false; } return true; });
+  const exercises = (data.exercises || []).filter((x) => { if (xMap.has(x.id)) { del.exercises.push(x.id); return false; } return true; })
+    .map((x) => { const n = fix(x); if (n !== x) put.exercises.push(n); return n; });
+  const outEntries = entries.map((e) => { const n = fix(e); if (n !== e) put.entries.push(n); return n; });
+  const outGoals = goals.map((g) => { const n = fix(g); if (n !== g) put.goals.push(n); return n; });
+  const outPlans = plans.map((p) => {
+    if (p.kind === 'schedule') {
+      let ch = false; const days = {};
+      for (const [k, d] of Object.entries(p.days || {})) { if (!d) { days[k] = d; continue; } const [it, c] = fixItems(d.items); ch ||= c; days[k] = c ? { ...d, items: it } : d; }
+      if (!ch) return p; const n = { ...p, days }; put.plans.push(n); return n;
+    }
+    const [it, c] = fixItems(p.items); if (!c) return p; const n = { ...p, items: it }; put.plans.push(n); return n;
+  });
+  const outTemplates = templates.map((t) => { const [it, c] = fixItems(t.items); if (!c) return t; const n = { ...t, items: it }; put.templates.push(n); return n; });
+  // PRs are keyed "exerciseId:unit"; when two collide keep the one set most recently.
+  const prBy = new Map();
+  for (const p of data.prs || []) {
+    const n = fix(p), id = `${n.exerciseId}:${n.unit}`;
+    const cur = prBy.get(id);
+    if (!cur || (n.setAt || 0) > (cur.setAt || 0)) prBy.set(id, n.id === id ? n : { ...n, id });
+  }
+  const prs = [...prBy.values()];
+  const before = new Map((data.prs || []).map((p) => [p.id, JSON.stringify(p)]));
+  for (const p of prs) if (before.get(p.id) !== JSON.stringify(p)) put.prs.push(p);
+  for (const id of before.keys()) if (!prBy.has(id)) del.prs.push(id);
+  return { needed: true, put, del, data: { ...data, groups, exercises, entries: outEntries, goals: outGoals, plans: outPlans, templates: outTemplates, prs } };
+}
