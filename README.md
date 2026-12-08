@@ -5,19 +5,33 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
 
 ## Features
 
-- **Log**: gym (exercise, sets, reps, weight kg), walks/runs (km, duration, pace), daily steps,
-  and your own custom activity types. Every entry can be edited or deleted. Picking an exercise you
-  have done before fills in your last sets/reps/weight.
-- **Goals**: daily, weekly (Mon–Sun) or monthly targets for sets, km, steps, gym days, duration or
-  active days. Distance and duration goals can be limited to one activity, and sets goals to one
-  exercise (e.g. 3 sets of bench press today); exercise names match ignoring capitals and extra
-  spaces. Progress rings show what is done and what remains.
-- **Body**: current and goal weight; current and goal measurements in cm (chest, waist, hips, arms,
-  thighs, plus your own). Every entry is kept as dated history.
-- **Home**: today / this week / this month progress, streaks, and a calendar of active days.
-- **Stats**: charts for weight, measurements, distance, sets, steps, and top weight per exercise.
-  Filter by date range, activity and exercise. Includes history tables.
-- **Settings**: light/dark/system theme, JSON backup and restore, CSV export.
+- **Exercise library**: exercises grouped by muscle group (Chest, Back, Shoulders, Biceps, Triceps,
+  Legs, Calves, Core; groups can be renamed, reordered, added and deleted). Each exercise has one
+  primary muscle group and its own weight unit: **kg**, **plates** (total plates in the stack) or
+  **full stack + plates**. Units are never converted or mixed. Exercises with logs can't be deleted.
+- **Log**: gym sets picked from the library, with reps and weight that can differ set by set (or
+  "same for all sets"); walks/runs (km, duration, pace, optional calories); daily steps; custom
+  activities. You can log for any past date. Every entry can be edited or deleted.
+- **PRs**: heaviest weight, then most reps at that weight, per exercise and unit. You can enter a
+  PR by hand; it stays until a later log beats it.
+- **Goals**: daily, weekly (Mon–Sun) or monthly targets for a muscle group's sets, an exercise
+  (sets × reps × weight, the same for every set or set by set), all sets, distance, duration,
+  calories, steps, gym days or active days. A set counts when its reps and weight are at or above
+  the target. Sets count toward both the exercise and its muscle group. Changing or deleting a
+  goal applies from today; past days keep the goal they had.
+- **Week plan**: give each weekday Push, Pull, Legs, Other gym, your own day types or Rest, with
+  planned muscle groups, exercises or cardio. Change a single date without touching the schedule.
+- **Templates**: create, edit, duplicate and delete workout templates; apply one to any date
+  (replace or add) or load it into a weekday. Editing a template never changes past days.
+- **Calendar & day view**: past and future dates, each day type in its own colour *and* label,
+  with planned (outline), completed (✓ filled), partly done (◐ half-filled) and missed (✕ dashed).
+  Tap any date to see its plan, its goals as they were that day (target · done · remaining) and its log.
+- **Body**: current and goal weight; measurements in cm with dated history.
+- **Home**: today's plan, today / this week / this month progress, streaks, calendar.
+- **Stats**: charts for weight, measurements, distance, sets, steps and top weight per exercise
+  (in that exercise's unit only), with filters and history tables.
+- **Settings**: light/dark/system theme, JSON backup and restore (all data, including the library,
+  plans and templates), CSV export.
 
 ## Publish on GitHub Pages
 
@@ -47,11 +61,14 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   The Home screen reminds you when you haven't backed up for 14 days.
 - Deleting the Home Screen icon **deletes its data**. Export first.
 - To move to a new phone: export on the old one, install on the new one, then Settings → *Import backup*.
+- Upgrading from v1/v2 converts your data automatically (old backups too). Before converting, the app
+  keeps a copy of the old data on the phone. Old exercise names land in an *Unassigned* group; the
+  Exercises screen asks you to pick a muscle group for each.
 
 ## Updating the app
 
-After changing any file, bump `VERSION` in `sw.js` (e.g. `fittrack-v3`) and push.
-Tag each release (`git tag v3`) so `tests/sw-update.test.cjs` can test upgrading from the previous one.
+After changing any file, bump `VERSION` in `sw.js` (e.g. `fittrack-v4`) and push.
+Tag each release (`git tag v4`) so `tests/sw-update.test.cjs` can test upgrading from the previous one.
 Next time the app opens online it downloads the update and shows *“A new version is ready — tap to reload”*.
 
 ## Development

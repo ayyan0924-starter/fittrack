@@ -57,6 +57,7 @@ async function start() {
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    const hadController = !!navigator.serviceWorker.controller; // false on first install: nothing to "update"
     navigator.serviceWorker.register('./sw.js').then((reg) => {
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;

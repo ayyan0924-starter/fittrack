@@ -34,6 +34,8 @@ const fs = require('fs'), path = require('path'), http = require('http');
   await page.evaluate(() => navigator.serviceWorker.ready);
   await page.reload(); await page.waitForSelector('#progress');
   check(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page (sub-path scope works)');
+  await page.waitForTimeout(600);
+  check(await page.locator('#update-banner').count() === 0, 'first install does not show a false “new version” banner');
   // log something
   await page.goto(url + '#/log'); await page.waitForSelector('.segmented');
   await page.click('.segmented button[data-value=run]');

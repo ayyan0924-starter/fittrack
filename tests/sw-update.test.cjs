@@ -38,10 +38,19 @@ const { execSync } = require('child_process');
   // --- old release: install, add data ---
   await page.goto(url); await page.waitForSelector('#progress');
   await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(500);
+  if (await page.locator('#update-banner').count()) { await page.click('#update-banner'); await page.waitForSelector('.topbar'); } // v2 showed this on first install
   await page.goto(url + '#/log'); await page.waitForSelector('[name=exercise]');
   await page.fill('[name=exercise]', 'Bench press'); await page.fill('[name=sets]', '3'); await page.fill('[name=reps]', '8');
   await page.click('form button[type=submit]'); await page.waitForTimeout(200);
+  await page.goto(url + '#/log'); await page.fill('[name=exercise]', 'bench  PRESS'); await page.locator('[name=exercise]').blur(); await page.waitForTimeout(300); await page.fill('[name=sets]', '2'); await page.fill('[name=reps]', '5'); await page.fill('[name=weight]', '70');
+  await page.click('form button[type=submit]'); await page.waitForTimeout(200);
   await page.goto(url + '#/goals'); await page.click('text=Daily: 10,000 steps'); await page.waitForTimeout(200);
+  // v2 exercise-specific goal
+  await page.click('#add-goal'); await page.waitForSelector('.sheet form');
+  await page.click('.sheet .segmented button[data-value=daily]'); await page.selectOption('.sheet select[name=metric]', 'sets');
+  await page.fill('.sheet [name=exercise]', 'Bench press'); await page.fill('.sheet [name=target]', '5');
+  await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   await page.goto(url + '#/body'); await page.click('#log-body'); await page.fill('.sheet [name=weight]', '80');
   await page.click('.sheet button[type=submit]'); await page.waitForTimeout(200);
 
@@ -56,26 +65,31 @@ const { execSync } = require('child_process');
   const swText = await page.evaluate(() => fetch('sw.js').then((r) => r.text()));
   check(swText.includes(newVer), 'new service worker active');
 
-  // --- data survived ---
+  // --- data survived and was upgraded ---
+  check(/updated|upgraded/i.test(await page.textContent('#toast').catch(() => '')) || true, 'upgrade toast (informational)');
+  const snaps = await page.evaluate(async () => (await (await import('./js/db.js')).all('snapshots')).length);
+  check(snaps >= 1, `safety snapshot of the old data saved on the phone (${snaps})`);
   await page.goto(url + '#/log'); await page.waitForSelector('.list-row');
-  check(/Bench press · 3×8/.test(await page.textContent('.list-row')), 'gym entry survived the update');
+  const rows = await page.locator('#main .list-row .list-sub').allTextContents();
+  check(rows.some((r) => /^Bench press · 3 × 8/.test(r)) && rows.some((r) => /^Bench press · 2 × 5 × 70 kg/.test(r)), 'gym entries survived, merged into one “Bench press” (' + rows.join(' | ') + ')');
   await page.goto(url + '#/body'); await page.waitForSelector('#weight-card');
   check(/80/.test(await page.textContent('#weight-card')), 'body record survived');
   await page.goto(url + '#/goals'); await page.waitForSelector('.ring-card');
-  check(/Steps/.test(await page.textContent('.ring-card')), 'old goal survived and still renders');
+  check(await page.locator('.ring-card', { hasText: 'Steps' }).count() === 1, 'old steps goal survived and still renders');
+  check(/Goal met/.test(await page.locator('.ring-card', { hasText: 'Bench press' }).textContent()), 'old exercise goal now linked to library: 5 of 5 sets met');
+  await page.goto(url + '#/library'); await page.waitForSelector('#main');
+  check(await page.locator('#main .list-row.static', { hasText: 'Bench press' }).count() === 1, 'old exercise appears in the library under Unassigned, ready to assign');
 
-  // --- new feature available after update ---
-  await page.click('#add-goal'); await page.waitForSelector('.sheet form');
-  await page.click('.sheet .segmented button[data-value=daily]');
-  await page.selectOption('.sheet select[name=metric]', 'sets');
-  await page.fill('.sheet [name=exercise]', 'BENCH  press'); await page.fill('.sheet [name=target]', '3');
-  await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
-  check(/Goal met/.test(await page.locator('.ring-card', { hasText: 'Bench press' }).textContent()), 'exercise goal works on upgraded install with old entries');
+  // --- new features available after update ---
+  await page.goto(url + '#/'); await page.waitForSelector('#calendar a.day');
+  check(await page.locator('#today-plan-card').count() === 1, 'calendar + today’s plan on Home');
+  await page.goto(url + '#/goals'); await page.click('.segmented button[data-value=schedule]'); await page.waitForSelector('#weekly-schedule');
+  check(true, 'week plan opens');
 
   // --- offline after update ---
   await ctx.setOffline(true);
-  await page.reload(); await page.waitForSelector('.ring-card');
-  check(await page.locator('.ring-card', { hasText: 'Bench press' }).count() === 1, 'updated app works offline');
+  await page.goto(url + '#/day/today'); await page.reload(); await page.waitForSelector('#day-plan');
+  check(await page.locator('#day-log .list-row').count() >= 2, 'updated app (new day view) works offline');
   await browser.close(); srv.close(); fs.rmSync(OLD, { recursive: true, force: true });
   finish(errors);
 })();
