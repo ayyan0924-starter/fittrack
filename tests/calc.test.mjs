@@ -87,4 +87,31 @@ t('formatting helpers', () => {
   assert.equal(u.fmtPace(31.99, 5), '6:24 /km');
   assert.equal(u.num('7,5'), 7.5); assert.equal(u.num(''), null); assert.equal(u.num('abc'), null);
 });
+t('exercise names match ignoring capitals and extra spaces', () => {
+  assert.equal(c.normEx('  Bench   PRESS '), 'bench press');
+  assert.equal(c.normEx(undefined), '');
+  assert.equal(c.tidyName('  Bench   Press '), 'Bench Press');
+  assert.equal(c.filterEntries([{ type: 'gym', date: '2026-01-01', exercise: 'bench  press' }], { exercise: 'Bench Press' }).length, 1);
+});
+t('sets goal for one exercise (daily / weekly / monthly)', () => {
+  const G = [
+    { type: 'gym', date: '2026-12-07', exercise: 'Bench Press', sets: 2 },
+    { type: 'gym', date: '2026-12-07', exercise: '  bench   press ', sets: 1 },
+    { type: 'gym', date: '2026-12-07', exercise: 'Squat', sets: 5 },
+    { type: 'gym', date: '2026-12-09', exercise: 'BENCH PRESS', sets: 4 },
+    { type: 'gym', date: '2026-12-20', exercise: 'Bench press', sets: 3 },
+    { type: 'gym', date: '2026-11-30', exercise: 'Bench press', sets: 9 }, // previous week + month
+  ];
+  const day = c.goalProgress({ period: 'daily', metric: 'sets', target: 3, exercise: 'bench press' }, G, '2026-12-07');
+  assert.deepEqual([day.done, day.remaining, day.met], [3, 0, true]);
+  const wk = c.goalProgress({ period: 'weekly', metric: 'sets', target: 14, exercise: 'Bench Press' }, G, '2026-12-09');
+  assert.deepEqual([wk.done, wk.remaining, wk.met], [7, 7, false]);
+  const mo = c.goalProgress({ period: 'monthly', metric: 'sets', target: 10, exercise: 'Bench press' }, G, '2026-12-15');
+  assert.deepEqual([mo.done, mo.remaining], [10, 0]);
+  // blank / missing exercise = all exercises (old goals keep working)
+  assert.equal(c.goalProgress({ period: 'weekly', metric: 'sets', target: 14 }, G, '2026-12-09').done, 12);
+  assert.equal(c.goalProgress({ period: 'weekly', metric: 'sets', target: 14, exercise: '  ' }, G, '2026-12-09').done, 12);
+  // an exercise field on a non-sets goal is ignored
+  assert.equal(c.goalProgress({ period: 'weekly', metric: 'gymDays', target: 3, exercise: 'Squat' }, G, '2026-12-09').done, 2);
+});
 console.log(`\n${n} unit tests passed`);

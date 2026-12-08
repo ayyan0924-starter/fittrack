@@ -9,8 +9,9 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   and your own custom activity types. Every entry can be edited or deleted. Picking an exercise you
   have done before fills in your last sets/reps/weight.
 - **Goals**: daily, weekly (Mon–Sun) or monthly targets for sets, km, steps, gym days, duration or
-  active days. Distance and duration goals can be limited to one activity. Progress rings show what
-  is done and what remains.
+  active days. Distance and duration goals can be limited to one activity, and sets goals to one
+  exercise (e.g. 3 sets of bench press today); exercise names match ignoring capitals and extra
+  spaces. Progress rings show what is done and what remains.
 - **Body**: current and goal weight; current and goal measurements in cm (chest, waist, hips, arms,
   thighs, plus your own). Every entry is kept as dated history.
 - **Home**: today / this week / this month progress, streaks, and a calendar of active days.
@@ -49,7 +50,8 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
 
 ## Updating the app
 
-After changing any file, bump `VERSION` in `sw.js` (e.g. `fittrack-v2`) and push.
+After changing any file, bump `VERSION` in `sw.js` (e.g. `fittrack-v3`) and push.
+Tag each release (`git tag v3`) so `tests/sw-update.test.cjs` can test upgrading from the previous one.
 Next time the app opens online it downloads the update and shows *“A new version is ready — tap to reload”*.
 
 ## Development
