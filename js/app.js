@@ -7,9 +7,10 @@ import * as body from './body.js';
 import * as home from './home.js';
 import * as stats from './stats.js';
 import * as library from './library.js';
+import * as day from './day.js';
 
 const ROUTES = {
-  home, log, stats, goals, body, settings, library,
+  home, log, stats, goals, body, settings, library, day,
 };
 const DEFAULT_ROUTE = 'home';
 

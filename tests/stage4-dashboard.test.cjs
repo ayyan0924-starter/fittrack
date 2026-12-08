@@ -29,7 +29,7 @@ const SHOTS = process.env.SHOTS;
   check(await page.locator('#progress .ring-card').count() === 1 && /Goal met/.test(await page.textContent('#progress .ring-card')), 'daily km goal ring shown & met');
   await page.click('.segmented button[data-value=weekly]');
   check(await page.locator('#progress .ring-card', { hasText: 'Gym days' }).count() === 1, 'weekly tab shows weekly goal rings');
-  check(await page.locator('#progress .tile').count() === 6, 'weekly tab adds gym days / active days tiles');
+  check(await page.locator('#progress .tile').count() === 7, 'weekly tab adds gym days / active days tiles');
   await page.click('.segmented button[data-value=monthly]');
   check(/No monthly goals/.test(await page.textContent('#progress')), 'monthly tab prompts to add a goal');
   const st = await page.locator('#streaks .tile strong').allTextContents();
@@ -37,15 +37,17 @@ const SHOTS = process.env.SHOTS;
   check(await page.locator('#backup-reminder').count() === 1, 'backup reminder shown when never backed up');
 
   console.log('Calendar');
-  const todayBtn = page.locator(`#calendar button[data-date="${day(0)}"]`);
-  check(await todayBtn.evaluate((b) => b.classList.contains('active') && b.classList.contains('today')), 'today marked active + today');
-  await todayBtn.click(); await page.waitForTimeout(200);
-  check(await page.locator('#day-detail .list-row').count() >= 2, 'tapping a day lists its entries');
+  const todayCell = page.locator(`#calendar a.day[data-date="${day(0)}"]`);
+  check(await todayCell.evaluate((b) => b.classList.contains('today') && /^[•✓]$/.test(b.querySelector('.cal-sym').textContent)), 'today marked today + active (•)');
   await page.click('[aria-label="Previous month"]'); await page.waitForTimeout(150);
-  check(await page.locator('#calendar button.active').count() > 5, 'previous month shows active days');
-  check(await page.locator('[aria-label="Next month"]').isEnabled(), 'can navigate forward again');
-  await page.click('[aria-label="Next month"]');
-  check(await page.locator('[aria-label="Next month"]').isDisabled(), 'cannot navigate into future months');
+  check(await page.locator('#calendar a.day .cal-sym', { hasText: /•|✓/ }).count() > 5, 'previous month shows active days');
+  await page.click('[aria-label="Next month"]'); await page.click('[aria-label="Next month"]'); await page.waitForTimeout(150);
+  check(await page.locator('#cal-today').count() === 1, 'can navigate into future months');
+  await page.click('#cal-today');
+  await todayCell.click(); await page.waitForURL('**/#/day/' + day(0));
+  await page.waitForSelector('#day-log');
+  check(await page.locator('#day-log .list-row').count() >= 2, 'tapping a day opens it with its entries');
+  await page.goto(url + '#/'); await page.waitForSelector('#calendar');
   if (SHOTS) { await page.click('.segmented button[data-value=weekly]'); await page.screenshot({ path: SHOTS + '/stage4-home.png', fullPage: true }); }
 
   console.log('Stats');

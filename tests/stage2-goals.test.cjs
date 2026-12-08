@@ -28,18 +28,18 @@ const SHOTS = process.env.SHOTS;
   const addGoal = async (period, metric, target, activity) => {
     await page.click('#add-goal'); await page.waitForSelector('.sheet form');
     await page.click(`.sheet .segmented button[data-value=${period}]`);
-    await page.selectOption('.sheet select[name=metric]', metric);
-    if (activity) await page.selectOption('.sheet select[name=activity]', activity);
-    await page.fill('.sheet [name=target]', String(target));
+    await page.selectOption('.sheet select[name=t_kind]', metric === 'sets' ? 'allsets' : metric);
+    if (activity) await page.selectOption('.sheet select[name=t_activity]', activity);
+    await page.fill('.sheet [name=t_target]', String(target));
     await page.click('.sheet button[type=submit]');
     await page.waitForTimeout(300);
   };
   // activity selector visibility
   await page.click('#add-goal'); await page.waitForSelector('.sheet form');
-  await page.selectOption('.sheet select[name=metric]', 'sets');
-  check(await page.locator('.sheet select[name=activity]').count() === 0, 'no activity filter for sets');
-  await page.selectOption('.sheet select[name=metric]', 'km');
-  const opts = await page.locator('.sheet select[name=activity] option').allTextContents();
+  await page.selectOption('.sheet select[name=t_kind]', 'allsets');
+  check(await page.locator('.sheet select[name=t_activity]').count() === 0, 'no activity filter for sets');
+  await page.selectOption('.sheet select[name=t_kind]', 'km');
+  const opts = await page.locator('.sheet select[name=t_activity] option').allTextContents();
   check(opts.join() === 'All activities,Walk,Run,Swim', 'km goal can be limited to walk/run/custom distance types');
   await page.click('.sheet [aria-label=Close]'); await page.waitForTimeout(250);
 
@@ -50,7 +50,7 @@ const SHOTS = process.env.SHOTS;
   check(/Goal met/.test(await page.locator('.card[data-period=weekly] .ring-card', { hasText: /^.*Distance(?! ·)/ }).last().textContent()), 'all-activity km (8 km) meets 5 km target');
   await addGoal('weekly', 'gymDays', 8);
   check(/at most 7 days/.test(await page.textContent('.sheet .form-error')), 'weekly gym days > 7 rejected');
-  await page.fill('.sheet [name=target]', '3'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  await page.fill('.sheet [name=t_target]', '3'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   const gd = await page.locator('.ring-card', { hasText: 'Gym days' }).textContent();
   check(/2 days to go/.test(gd), 'gym days counts only this week (1 of 3) — last week excluded');
   await addGoal('daily', 'sets', 10);
@@ -61,8 +61,8 @@ const SHOTS = process.env.SHOTS;
 
   console.log('Edit / delete');
   await page.locator('.ring-card', { hasText: 'Distance · Run' }).click(); await page.waitForSelector('.sheet form');
-  check(await page.inputValue('.sheet select[name=activity]') === 'run', 'edit sheet pre-fills activity');
-  await page.fill('.sheet [name=target]', '4'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  check(await page.inputValue('.sheet select[name=t_activity]') === 'run', 'edit sheet pre-fills activity');
+  await page.fill('.sheet [name=t_target]', '4'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   check(/Goal met/.test(await page.locator('.ring-card', { hasText: 'Distance · Run' }).textContent()), 'edited target re-evaluates (5 ≥ 4 met)');
   const n = await page.locator('.ring-card').count();
   await page.locator('.ring-card', { hasText: 'Gym days' }).click(); await page.waitForSelector('.sheet form');
