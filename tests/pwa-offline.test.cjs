@@ -35,13 +35,14 @@ const fs = require('fs'), path = require('path'), http = require('http');
   await page.reload(); await page.waitForSelector('#progress');
   check(await page.evaluate(() => !!navigator.serviceWorker.controller), 'service worker controls the page (sub-path scope works)');
   // log something
-  await page.goto(url + '#/log'); await page.waitForSelector('[name=exercise]');
-  await page.fill('[name=exercise]', 'Deadlift'); await page.fill('[name=sets]', '3'); await page.fill('[name=reps]', '5');
+  await page.goto(url + '#/log'); await page.waitForSelector('.segmented');
+  await page.click('.segmented button[data-value=run]');
+  await page.fill('[name=distance]', '4.2'); await page.fill('[name=dm]', '25'); await page.fill('[name=notes]', 'Deadlift day run');
   await page.click('form button[type=submit]'); await page.waitForTimeout(200);
 
   await ctx.setOffline(true);
   await page.reload(); await page.waitForSelector('.list-row');
-  check(/Deadlift/.test(await page.textContent('.list-row')), 'offline reload works and data is intact');
+  check(/4.2 km/.test(await page.textContent('.list-row')), 'offline reload works and data is intact');
   for (const r of ['home', 'stats', 'goals', 'body', 'settings']) {
     await page.goto(url + '#/' + r); await page.waitForSelector('.topbar');
   }

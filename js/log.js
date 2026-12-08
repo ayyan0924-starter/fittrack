@@ -1,12 +1,15 @@
 import { h, $, todayStr, relDay, fmtNum, fmtDuration, fmtPace, num, toast, openSheet, field, segmented } from './util.js';
-import { state, save, remove, exerciseNames, byNewest } from './state.js';
-import { activityName, normEx } from './calc.js';
+import { state, save, remove, byNewest, exerciseName } from './state.js';
+import { activityName } from './calc.js';
+import { setsOf, fmtSets } from './strength.js';
+import { gymForm } from './gymform.js';
 
 const ICONS = { gym: '🏋️', walk: '🚶', run: '🏃', steps: '👣', custom: '⭐' };
 let selected = sessionStorage.getItem('logType') || 'gym';
 let recentLimit = 30;
 
 export function render(main, ctx) {
+  const presetDate = /^\d{4}-\d{2}-\d{2}$/.test(ctx.params[0] || '') ? ctx.params[0] : null;
   if (selected.startsWith('custom:') && !state.types.some((t) => 'custom:' + t.id === selected)) selected = 'gym';
   const options = [
     { value: 'gym', label: 'Gym' }, { value: 'walk', label: 'Walk' }, { value: 'run', label: 'Run' },
@@ -18,6 +21,7 @@ export function render(main, ctx) {
   const recentHost = h('div', {}, recentList(ctx));
   const showForm = () => {
     formHost.replaceChildren(entryForm(typeFromKey(selected), null, {
+      date: presetDate,
       // only refresh the list so the form keeps its date/exercise for the next entry
       onSaved: () => recentHost.replaceChildren(recentList(ctx)),
     }));
@@ -29,7 +33,7 @@ export function render(main, ctx) {
   showForm();
 
   main.replaceChildren(
-    topbar('Log activity'),
+    topbar('Log activity', h('a', { class: 'btn small', href: '#/library', id: 'open-library' }, 'Exercises')),
     h('section', { class: 'stack' }, seg, formHost, recentHost));
 }
 
@@ -46,7 +50,8 @@ function typeFromKey(key) {
 }
 
 // ---------- form ----------
-export function entryForm({ type, typeId }, entry, { onSaved, onDeleted } = {}) {
+export function entryForm({ type, typeId }, entry, { onSaved, onDeleted, date } = {}) {
+  if (type === 'gym') return gymForm(entry, { onSaved, onDeleted, date });
   const e = entry || {};
   const customType = type === 'custom' ? state.types.find((t) => t.id === typeId) : null;
   const err = h('p', { class: 'form-error', role: 'alert' });
@@ -56,23 +61,14 @@ export function entryForm({ type, typeId }, entry, { onSaved, onDeleted } = {}) 
     placeholder: opts.placeholder || '', value: e[name] ?? '',
   }));
 
-  inputs.date = h('input', { name: 'date', type: 'date', value: e.date || todayStr(), max: '9999-12-31', required: true });
+  inputs.date = h('input', { name: 'date', type: 'date', value: e.date || date || todayStr(), max: '9999-12-31', required: true });
   const rows = [field('Date', inputs.date)];
 
-  if (type === 'gym') {
-    const listId = 'ex-list';
-    inputs.exercise = h('input', { name: 'exercise', type: 'text', list: listId, autocomplete: 'off', autocapitalize: 'words', placeholder: 'e.g. Bench press', value: e.exercise || '' });
-    const dl = h('datalist', { id: listId }, exerciseNames().map((n) => h('option', { value: n })));
-    inputs.exercise.addEventListener('change', () => prefillFromLast(inputs));
-    rows.push(field('Exercise', inputs.exercise), dl,
-      h('div', { class: 'row3' },
-        field('Sets', numInput('sets', { int: true })),
-        field('Reps', numInput('reps', { int: true })),
-        field('Weight (kg)', numInput('weight', { placeholder: 'optional' }))));
-  } else if (type === 'walk' || type === 'run' || type === 'custom') {
+  if (type === 'walk' || type === 'run' || type === 'custom') {
     const showDistance = type !== 'custom' || customType?.distance !== false;
     if (showDistance) rows.push(field('Distance (km)' + (type === 'custom' ? ' — optional' : ''), numInput('distance')));
     rows.push(durationField(inputs, e.duration, type === 'custom'));
+    rows.push(field('Calories burned (kcal) — optional', numInput('calories', { int: true, placeholder: 'from your watch or machine' })));
   } else if (type === 'steps') {
     rows.push(field('Steps', numInput('steps', { int: true, placeholder: 'e.g. 8500' }),
       'One total per day — saving again for the same date replaces it.'));
@@ -106,7 +102,7 @@ export function entryForm({ type, typeId }, entry, { onSaved, onDeleted } = {}) 
     await save('entries', rec);
     toast(entry ? 'Updated' : 'Saved ✓');
     if (!entry) { // keep the date (and exercise for gym) for quick multi-entry logging
-      for (const [k, el] of Object.entries(inputs)) if (!['date', 'exercise'].includes(k)) el.value = '';
+      for (const [k, el] of Object.entries(inputs)) if (k !== 'date') el.value = '';
     }
     onSaved && onSaved(rec);
   });
@@ -115,20 +111,15 @@ export function entryForm({ type, typeId }, entry, { onSaved, onDeleted } = {}) 
 
 function readFields(type, i, rec, noDistance) {
   if (!rec.date) return 'Pick a date.';
-  if (type === 'gym') {
-    rec.exercise = i.exercise.value.trim();
-    rec.sets = num(i.sets.value); rec.reps = num(i.reps.value); rec.weight = num(i.weight.value);
-    if (!rec.exercise) return 'Enter an exercise name.';
-    if (!isPosInt(rec.sets)) return 'Sets must be a whole number above 0.';
-    if (!isPosInt(rec.reps)) return 'Reps must be a whole number above 0.';
-    if (rec.weight != null && rec.weight < 0) return 'Weight can’t be negative.';
-    if (rec.weight == null) delete rec.weight;
-  } else if (type === 'steps') {
+  if (type === 'steps') {
     rec.steps = num(i.steps.value);
     if (rec.steps == null || rec.steps < 0 || !Number.isInteger(rec.steps)) return 'Enter steps as a whole number.';
   } else {
     rec.distance = noDistance || !i.distance ? null : num(i.distance.value);
     rec.duration = readDuration(i);
+    rec.calories = num(i.calories.value);
+    if (rec.calories != null && !(rec.calories >= 0)) return 'Calories can’t be negative.';
+    if (rec.calories == null) delete rec.calories;
     if (rec.duration === false) return 'Duration fields must be numbers.';
     if (type !== 'custom') {
       if (!(rec.distance > 0)) return 'Enter a distance in km.';
@@ -164,25 +155,17 @@ function readDuration(i) {
   return min ? Math.round(min * 1000) / 1000 : null;
 }
 
-function prefillFromLast(inputs) {
-  const name = normEx(inputs.exercise.value);
-  if (!name || inputs.sets.value || inputs.reps.value || inputs.weight.value) return;
-  const last = state.entries.filter((x) => x.type === 'gym' && normEx(x.exercise) === name).sort(byNewest)[0];
-  if (!last) return;
-  inputs.sets.value = last.sets ?? ''; inputs.reps.value = last.reps ?? ''; inputs.weight.value = last.weight ?? '';
-  toast(`Filled from last ${last.exercise} (${relDay(last.date)})`);
-}
-
 // ---------- list ----------
 export function summary(e) {
   switch (e.type) {
-    case 'gym': return `${e.exercise} · ${e.sets}×${e.reps}${e.weight != null ? ` @ ${fmtNum(e.weight)} kg` : ''}`;
+    case 'gym': return `${exerciseName(e)} · ${fmtSets(e.unit || 'kg', setsOf(e))}`;
     case 'steps': return `${fmtNum(e.steps, 0)} steps`;
     default: {
       const bits = [];
       if (e.distance) bits.push(`${fmtNum(e.distance, 2)} km`);
       if (e.duration) bits.push(fmtDuration(e.duration));
       if (e.distance && e.duration && e.type !== 'custom') bits.push(fmtPace(e.duration, e.distance));
+      if (e.calories) bits.push(`${fmtNum(e.calories, 0)} kcal`);
       if (e.type === 'custom' && !bits.length && e.notes) bits.push(e.notes);
       return bits.join(' · ');
     }

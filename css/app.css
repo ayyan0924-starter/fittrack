@@ -246,3 +246,9 @@ input[type=search] { width: 100%; min-height: var(--tap); padding: 10px 12px; fo
 .icon-btn.danger { color: var(--danger); font-size: 18px; }
 .icon-btn:disabled { opacity: 0.3; }
 .notice { border-left: 4px solid var(--accent); }
+.btn.picker { width: 100%; justify-content: space-between; text-align: left; }
+.stack.tight { gap: 8px; }
+.set-row { display: grid; grid-template-columns: 24px 1fr 14px 1fr 44px; gap: 6px; align-items: center; }
+.set-row.head { font-size: 12px; color: var(--text-2); font-weight: 650; text-transform: uppercase; }
+.set-n { font-weight: 700; color: var(--text-2); text-align: center; }
+.pick-list .list-row { min-height: 52px; }

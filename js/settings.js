@@ -1,5 +1,6 @@
 import { h, toast, openSheet, field, segmented, todayStr, num } from './util.js';
-import { state, save, remove, setSetting, snapshot, load } from './state.js';
+import { state, save, remove, setSetting, snapshot, load, exerciseName, groupName } from './state.js';
+import { setsOf } from './strength.js';
 import * as db from './db.js';
 import { toCSV, activityName } from './calc.js';
 import { topbar, newTypeSheet } from './log.js';
@@ -89,10 +90,14 @@ export function activityCSV(entries) {
   return toCSV([...entries].sort((a, b) => a.date.localeCompare(b.date)), [
     { label: 'date', key: 'date' },
     { label: 'activity', get: (e) => activityName(e, state.types) },
-    { label: 'exercise', key: 'exercise' },
-    { label: 'sets', key: 'sets' }, { label: 'reps', key: 'reps' }, { label: 'weight_kg', key: 'weight' },
+    { label: 'exercise', get: (e) => (e.type === 'gym' ? exerciseName(e) : '') },
+    { label: 'muscle_group', get: (e) => (e.type === 'gym' ? groupName(e.groupId) : '') },
+    { label: 'unit', get: (e) => (e.type === 'gym' ? { kg: 'kg', plates: 'plates', stack: 'full stack + plates' }[e.unit || 'kg'] : '') },
+    { label: 'sets', get: (e) => (e.type === 'gym' ? setsOf(e).length : '') },
+    { label: 'set_detail', get: (e) => (e.type === 'gym' ? setsOf(e).map((s) => `${s.reps}x${s.w ?? (e.unit === 'kg' || !e.unit ? 'BW' : 0)}`).join(' ') : '') },
     { label: 'distance_km', key: 'distance' },
     { label: 'duration_min', get: (e) => (e.duration != null ? Math.round(e.duration * 100) / 100 : '') },
+    { label: 'calories_kcal', key: 'calories' },
     { label: 'steps', key: 'steps' }, { label: 'notes', key: 'notes' },
   ]);
 }

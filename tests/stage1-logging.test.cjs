@@ -13,19 +13,27 @@ const SHOTS = process.env.SHOTS;
   const recent = () => page.locator('.list-row .list-sub').allTextContents();
 
   console.log('Gym');
-  await fill({ exercise: 'Bench press', sets: 3 });
+  // v3: exercises come from the library; "+ New exercise" from the picker creates one.
+  const newEx = async (name) => {
+    await page.click('#pick-exercise'); await page.waitForSelector('#pick-new'); await page.fill('.sheet [name=pick_search]', name);
+    await page.click('#pick-new'); await page.waitForSelector('.sheet [name=ex_name]');
+    await page.locator('.sheet button[type=submit]').last().click(); await page.waitForTimeout(300);
+  };
+  await newEx('Bench press');
+  check(/Bench press/.test(await page.textContent('#pick-exercise')), 'new exercise created from the picker and selected');
+  await fill({ sets: 3 });
   await save();
-  check(/Reps/.test(await page.textContent('.form-error')), 'validation: missing reps is rejected');
+  check(/reps/.test(await page.textContent('.form-error')), 'validation: missing reps is rejected');
   await fill({ reps: 8, weight: '60' });
   await save();
   await page.waitForTimeout(100);
-  check((await recent()).includes('Bench press · 3×8 @ 60 kg'), 'gym entry saved and listed');
-  check(await page.inputValue('[name=exercise]') === 'Bench press' && await page.inputValue('[name=sets]') === '', 'form keeps exercise, clears numbers for next set');
-  await fill({ exercise: 'Squat', sets: 5, reps: 5 }); await save(); await page.waitForTimeout(100);
-  check((await recent()).includes('Squat · 5×5'), 'bodyweight/no-weight gym entry allowed');
+  check((await recent()).includes('Bench press · 3 × 8 × 60 kg'), 'gym entry saved and listed');
+  check(/Bench press/.test(await page.textContent('#pick-exercise')) && await page.inputValue('[name=sets]') === '', 'form keeps exercise, clears numbers for next entry');
+  await newEx('Squat');
+  await fill({ sets: 5, reps: 5 }); await save(); await page.waitForTimeout(100);
+  check((await recent()).includes('Squat · 5 × 5 × bodyweight'), 'bodyweight/no-weight gym entry allowed');
   // prefill from last
-  await page.fill('[name=exercise]', 'Bench press');
-  await page.dispatchEvent('[name=exercise]', 'change');
+  await page.click('#pick-exercise'); await page.locator('.sheet .list-row', { hasText: 'Bench press' }).click(); await page.waitForTimeout(200);
   check(await page.inputValue('[name=weight]') === '60' && await page.inputValue('[name=reps]') === '8', 'choosing a past exercise pre-fills last sets/reps/weight');
 
   console.log('Run / walk');
@@ -61,7 +69,7 @@ const SHOTS = process.env.SHOTS;
   await page.fill('.sheet [name=weight]', '80');
   await page.click('.sheet button[type=submit]');
   await page.waitForTimeout(300);
-  check((await recent()).includes('Squat · 5×5 @ 80 kg'), 'edit updates entry');
+  check((await recent()).includes('Squat · 5 × 5 × 80 kg'), 'edit updates entry');
   const before = (await recent()).length;
   await page.locator('.list-row', { hasText: 'Walk' }).click();
   await page.click('.sheet .btn.danger');

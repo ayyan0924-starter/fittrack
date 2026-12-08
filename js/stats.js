@@ -1,5 +1,6 @@
 import { h, todayStr, addDays, fmtDate, fmtNum, fmtDuration, segmented, field } from './util.js';
-import { state, exerciseNames, byNewest } from './state.js';
+import { state, byNewest, exerciseById } from './state.js';
+import { setsOf, UNITS } from './strength.js';
 import { filterEntries, dailyTotals, bucket, bucketMode, activityName, normEx } from './calc.js';
 import { lineChart, barChart } from './charts.js';
 import { topbar, summary, editEntrySheet } from './log.js';
@@ -22,7 +23,9 @@ function range() {
 export function render(main, ctx) {
   if (!state.settings.measurements.some((m) => m.key === f.measure)) f.measure = state.settings.measurements[0]?.key;
   const r = range();
-  const entries = filterEntries(state.entries, { from: r.from, to: r.to, activity: f.activity === 'any' ? null : f.activity, exercise: f.exercise || null });
+  if (f.exercise && !exerciseById(f.exercise)) f.exercise = '';
+  let entries = filterEntries(state.entries, { from: r.from, to: r.to, activity: f.activity === 'any' ? null : f.activity });
+  if (f.exercise) entries = entries.filter((e) => e.type === 'gym' && e.exerciseId === f.exercise);
 
   main.replaceChildren(topbar('Stats'),
     h('section', { class: 'stack' }, filtersCard(ctx, r), ...chartCards(entries, r), historyCard(ctx, entries), bodyTableCard(r)));
@@ -37,10 +40,11 @@ function filtersCard(ctx, r) {
     [['any', 'All activities'], ['gym', 'Gym'], ['walk', 'Walk'], ['run', 'Run'], ['steps', 'Steps'], ...state.types.map((t) => ['custom:' + t.id, t.name])]
       .map(([v, l]) => h('option', { value: v, selected: f.activity === v }, l)));
   activity.addEventListener('change', () => { f.activity = activity.value; if (f.activity !== 'gym' && f.activity !== 'any') f.exercise = ''; tableLimit = 50; ctx.rerender(); });
-  const names = exerciseNames().sort((a, b) => a.localeCompare(b));
+  const logged = new Set(state.entries.filter((e) => e.type === 'gym').map((e) => e.exerciseId));
+  const exs = state.exercises.filter((x) => logged.has(x.id)).sort((a, b) => a.name.localeCompare(b.name));
   const exercise = h('select', { id: 'f-exercise', 'aria-label': 'Exercise', disabled: !['any', 'gym'].includes(f.activity) },
     h('option', { value: '' }, 'All exercises'),
-    names.map((n) => h('option', { value: n, selected: normEx(n) === normEx(f.exercise) }, n)));
+    exs.map((x) => h('option', { value: x.id, selected: x.id === f.exercise }, x.name)));
   exercise.addEventListener('change', () => { f.exercise = exercise.value; tableLimit = 50; ctx.rerender(); });
   const card = h('div', { class: 'card', id: 'filters' }, presets);
   if (f.preset === 'custom') {
@@ -89,12 +93,18 @@ function chartCards(entries, r) {
   out.push(chartCard('chart-measure', 'Measurements (cm)', mhost, msel));
 
   if (f.exercise) {
+    const x = exerciseById(f.exercise), unit = x.unit;
+    const label = { kg: 'kg', plates: 'plates', stack: 'extra plates on full stack' }[unit];
     const best = new Map();
-    for (const e of entries) if (e.weight != null) best.set(e.date, Math.max(best.get(e.date) || 0, e.weight));
-    out.push(chartCard('chart-top', `${f.exercise}: top weight (kg)`, lineChart({
-      title: `${f.exercise} top weight`, unit: 'kg', from: r.from, to: r.to,
+    for (const e of entries) {
+      if ((e.unit || 'kg') !== unit) continue; // never mix units
+      for (const s of setsOf(e)) if (s.w != null) best.set(e.date, Math.max(best.get(e.date) ?? -Infinity, s.w));
+    }
+    const other = entries.some((e) => (e.unit || 'kg') !== unit);
+    out.push(chartCard('chart-top', `${x.name}: top weight (${label})`, h('div', {}, lineChart({
+      title: `${x.name} top weight`, unit: unit === 'kg' ? 'kg' : 'plates', from: r.from, to: r.to,
       points: [...best].sort().map(([date, value]) => ({ date, value })),
-    })));
+    }), other ? h('p', { class: 'muted small' }, `Only ${UNITS[unit].label} logs are shown; logs in other units are never mixed in.`) : null)));
   }
   if (!['gym', 'steps'].includes(a) && !f.exercise) {
     out.push(chartCard('chart-distance', `Distance (km ${per})`, barChart({ title: 'Distance', bars: bars(entries, 'distance'), mode, unit: 'km', dp: 2 })));

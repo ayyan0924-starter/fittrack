@@ -19,6 +19,7 @@ let current = null;
 function route() {
   const [name, ...params] = location.hash.replace(/^#\/?/, '').split('/');
   const key = ROUTES[name] ? name : DEFAULT_ROUTE;
+  document.querySelectorAll('.sheet-backdrop').forEach((b) => b.remove()); // sheets belong to the screen they opened on
   const prev = current;
   current = key;
   const ctx = { params, rerender: () => draw(key, ctx) };
