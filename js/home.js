@@ -87,7 +87,7 @@ function calendarCard(ctx, today) {
     h('span', { class: 'cal-sym', 'aria-hidden': 'true' }, st && st.status !== 'planned' && st.status !== 'rest' ? (st.planned ? STATUS[st.status].sym : '✓') : isActive ? '•' : '')));
   }
   const legend = h('div', { class: 'cal-legend', 'aria-hidden': 'true' },
-    h('div', { class: 'legend-row' }, ...['push', 'pull', 'legs', 'gym', 'rest'].map((t) => typeBadge(t, ' small'))),
+    h('div', { class: 'legend-row' }, ...['push', 'pull', 'legs', 'upper', 'lower', 'gym', 'rest'].map((t) => typeBadge(t, ' small'))),
     h('div', { class: 'legend-row' },
       h('span', { class: 'lg s-planned' }, h('i'), 'Planned'), h('span', { class: 'lg s-completed' }, h('i'), '✓ Done'),
       h('span', { class: 'lg s-partial' }, h('i'), '◐ Partly'), h('span', { class: 'lg s-missed' }, h('i'), '✕ Missed')));

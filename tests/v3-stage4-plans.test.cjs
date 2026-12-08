@@ -45,18 +45,18 @@ const SHOTS = process.env.SHOTS;
 
   console.log('Custom day types');
   await page.click('#day-types'); await page.waitForSelector(top + '[name=dt_new]');
-  await page.fill(top + '[name=dt_new]', 'Upper'); await page.click(top + 'form.group-row button[type=submit]'); await page.waitForTimeout(250);
+  await page.fill(top + '[name=dt_new]', 'Arms'); await page.click(top + 'form.group-row button[type=submit]'); await page.waitForTimeout(250);
   await page.fill(top + '[name=dt_new]', 'push'); await page.click(top + 'form.group-row button[type=submit]'); await page.waitForTimeout(250);
   check((await S('return st.state.settings.dayTypes.length')) === 1, 'duplicate of built-in “Push” refused');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const n2 = await wd(day(2));
   await page.click(`#weekly-schedule [data-weekday="${n2}"]`); await page.waitForSelector(top + '[name=plan_type]');
   const opts = await page.locator(top + '[name=plan_type] option').allTextContents();
-  check(['No plan', 'Push', 'Pull', 'Legs', 'Other gym', 'Upper', 'Rest'].every((o) => opts.includes(o)), 'all day types + custom offered: ' + opts.join(', '));
+  check(['No plan', 'Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Other gym', 'Arms', 'Rest'].every((o) => opts.includes(o)), 'all day types + custom offered: ' + opts.join(', '));
   const upId = await S('return "custom:" + st.state.settings.dayTypes[0].id');
   await page.selectOption(top + '[name=plan_type]', upId); await submit();
   const upRow = page.locator(`#weekly-schedule [data-weekday="${n2}"] .type-badge`);
-  check(await upRow.textContent() === 'Upper' && /t-gym/.test(await upRow.getAttribute('class')), 'custom type shows its name in the “other gym” colour');
+  check(await upRow.textContent() === 'Arms' && /t-gym/.test(await upRow.getAttribute('class')), 'custom type shows its name in the “other gym” colour');
   // Rest day
   const n3 = await wd(day(3));
   await page.click(`#weekly-schedule [data-weekday="${n3}"]`); await page.waitForSelector(top + '[name=plan_type]');

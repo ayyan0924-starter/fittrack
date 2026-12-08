@@ -11,7 +11,7 @@ const SHOTS = process.env.SHOTS;
   await seed(page, url, {
     groups: [{ id: 'chest', name: 'Chest', order: 0 }, { id: 'legs', name: 'Legs', order: 1 }],
     exercises: [{ id: 'bench', name: 'Bench press', groupId: 'chest', unit: 'kg' }],
-    settings: [{ key: 'dayTypes', value: [{ id: 'up', name: 'Upper' }] }],
+    settings: [{ key: 'dayTypes', value: [{ id: 'up', name: 'Arms' }] }],
     plans: [
       { id: 'sched:a', kind: 'schedule', from: day(-60), days: { 1: { type: 'rest' }, 2: { type: 'rest' }, 3: { type: 'rest' }, 4: { type: 'rest' }, 5: { type: 'rest' }, 6: { type: 'rest' }, 7: { type: 'rest' } } },
       { id: 'day:1', kind: 'day', date: day(-1), type: 'push', items: [chest(6)] },
@@ -20,6 +20,8 @@ const SHOTS = process.env.SHOTS;
       { id: 'day:5', kind: 'day', date: day(-5), type: null, items: [] },
       { id: 'day:+1', kind: 'day', date: day(1), type: 'legs', items: [{ metric: 'sets', groupId: 'legs', target: 9 }] },
       { id: 'day:+2', kind: 'day', date: day(2), type: 'custom:up', items: [] },
+      { id: 'day:+3', kind: 'day', date: day(3), type: 'upper', items: [] },
+      { id: 'day:+4', kind: 'day', date: day(4), type: 'lower', items: [] },
     ],
     entries: [gym('e1', day(-1), 6), gym('e2', day(-2), 3), gym('e5', day(-5), 2), { id: 'r', type: 'run', date: day(-1), distance: 4, duration: 25, createdAt: 2 }],
     goals: [
@@ -54,14 +56,18 @@ const SHOTS = process.env.SHOTS;
   c = await cellInfo(day(1));
   check(/t-legs/.test(c.cls) && /s-planned/.test(c.cls) && c.type === 'Legs' && /Planned/.test(c.aria), 'future Legs day planned');
   c = await cellInfo(day(2));
-  check(/t-gym/.test(c.cls) && c.type === 'Upper', 'custom day type: own name, “other gym” colour');
+  check(/t-gym/.test(c.cls) && c.type === 'Arms', 'custom day type: own name, “other gym” colour');
+  c = await cellInfo(day(3));
+  check(/t-upper/.test(c.cls) && c.type === 'Upper' && /Upper, Planned/.test(c.aria), 'Upper day: own colour + label');
+  c = await cellInfo(day(4));
+  check(/t-lower/.test(c.cls) && c.type === 'Lower', 'Lower day: own colour + label');
   await goMonth(day(40)); check(await cell(day(40)).count() === 1, 'future months reachable');
   check(/Rest/.test(await cell(day(40)).textContent()), 'future dates show the weekly schedule');
   await goMonth(day(-45)); check(await cell(day(-45)).count() === 1, 'past months reachable');
   check(await page.locator('#cal-today').count() === 1, '“Back to this month” shown');
   await page.click('#cal-today');
-  const colors = await page.evaluate(() => ['push', 'pull', 'legs', 'gym', 'rest'].map((t) => getComputedStyle(document.querySelector(`.cal-legend .t-${t}`)).getPropertyValue('--tc')));
-  check(new Set(colors).size === 5, 'five distinct type colours in the legend');
+  const colors = await page.evaluate(() => ['push', 'pull', 'legs', 'upper', 'lower', 'gym', 'rest'].map((t) => getComputedStyle(document.querySelector(`.cal-legend .t-${t}`)).getPropertyValue('--tc')));
+  check(new Set(colors).size === 7, 'seven distinct type colours in the legend');
 
   console.log('Home: today’s plan');
   check(await page.locator('#today-plan-card .type-badge').textContent() === 'Rest', 'today’s plan card shows Rest');

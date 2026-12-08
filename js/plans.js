@@ -216,7 +216,7 @@ function dayTypesSheet(ctx) {
   const draw = () => {
     const list = customTypes().filter((c) => !c.deleted);
     body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Other gym and Rest. Your own day types use the “Other gym” colour and show their name.'),
+      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Upper, Lower, Other gym and Rest. Your own day types use the “Other gym” colour and show their name.'),
       ...list.map((c) => {
         const inp = h('input', { type: 'text', name: 'dt_name', value: c.name, 'aria-label': 'Day type name', maxlength: 24 });
         inp.addEventListener('change', async () => {

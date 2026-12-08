@@ -139,10 +139,11 @@ export function deleteGoalPlan(old, today) {
 // ---------- day types, schedule and single-date plans ----------
 export const DAY_TYPES = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
+  { key: 'upper', label: 'Upper' }, { key: 'lower', label: 'Lower' },
   { key: 'gym', label: 'Other gym' }, { key: 'rest', label: 'Rest' },
 ];
 /** Colour family for a type: custom types share the "other gym" colour. */
-export const typeFamily = (type) => (['push', 'pull', 'legs', 'rest'].includes(type) ? type : 'gym');
+export const typeFamily = (type) => (['push', 'pull', 'legs', 'upper', 'lower', 'rest'].includes(type) ? type : 'gym');
 export function typeLabel(type, customTypes = []) {
   if (!type) return '';
   if (type.startsWith('custom:')) return customTypes.find((c) => 'custom:' + c.id === type)?.name || 'Gym';
