@@ -6,9 +6,10 @@ import * as goals from './goals.js';
 import * as body from './body.js';
 import * as home from './home.js';
 import * as stats from './stats.js';
+import * as library from './library.js';
 
 const ROUTES = {
-  home, log, stats, goals, body, settings,
+  home, log, stats, goals, body, settings, library,
 };
 const DEFAULT_ROUTE = 'home';
 
@@ -48,6 +49,7 @@ async function start() {
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
   window.addEventListener('hashchange', route);
   route();
+  if (state.upgraded) toast(`Upgraded: ${state.upgraded.exercises} exercises added to your library`, 4000);
 
   // Ask the browser to keep our data (Safari grants this to Home Screen apps).
   if (navigator.storage?.persist) navigator.storage.persist().catch(() => {});

@@ -1,0 +1,250 @@
+// Pure strength / planning logic (no DOM) — unit-tested in Node.
+// Exercise library, weight units, PRs, set matching, goal targets, goal versions,
+// weekly schedule + single-date plans, day status, and the v2 -> v3 data upgrade.
+import { addDays, fmtNum } from './util.js';
+import { normEx, tidyName, metricValue, inRange } from './calc.js';
+
+// ---------- weight units ----------
+// kg: weight in kg (null = bodyweight). plates: total plates selected on the stack.
+// stack: full stack, w = extra plates added on top (0 = just the stack).
+// Values in different units are NEVER converted or compared.
+export const UNITS = {
+  kg: { label: 'kg', field: 'Weight (kg)' },
+  plates: { label: 'Plates (total in stack)', field: 'Plates' },
+  stack: { label: 'Full stack + extra plates', field: 'Extra plates' },
+};
+export const unitOf = (e) => e?.unit || 'kg';
+
+export function fmtW(unit, w) {
+  if (unit === 'stack') return w ? `Stack +${fmtNum(w, 1)}` : 'Stack';
+  if (w == null) return unit === 'kg' ? 'bodyweight' : '–';
+  if (unit === 'plates') return `${fmtNum(w, 1)} plate${w === 1 ? '' : 's'}`;
+  return `${fmtNum(w, 2)} kg`;
+}
+export const fmtSet = (unit, s) => `${s.reps} × ${fmtW(unit, s.w)}`;
+
+/** Sets of a gym entry as [{reps, w}] (handles entries written before v3). */
+export function setsOf(e) {
+  if (Array.isArray(e.setList)) return e.setList;
+  const n = Number(e.sets) || 0;
+  return Array.from({ length: n }, () => ({ reps: e.reps ?? null, w: e.weight ?? null }));
+}
+const wv = (w) => (w == null ? 0 : Number(w));
+/** Heavier wins; at equal weight more reps wins. */
+export const beats = (a, b) => wv(a.w) > wv(b.w) || (wv(a.w) === wv(b.w) && (a.reps || 0) > (b.reps || 0));
+
+/** Compact description of an entry's sets: "3 × 8 × 60 kg" or "8 × 60 kg, 6 × 62.5 kg". */
+export function fmtSets(unit, sets) {
+  if (!sets.length) return '';
+  const same = sets.every((s) => s.reps === sets[0].reps && wv(s.w) === wv(sets[0].w) && (s.w == null) === (sets[0].w == null));
+  if (same) return `${sets.length} × ${fmtSet(unit, sets[0])}`;
+  return sets.map((s) => fmtSet(unit, s)).join(', ');
+}
+
+// ---------- PRs ----------
+/**
+ * PR for one exercise in one unit: heaviest weight, then most reps at that weight.
+ * A manual PR {w, reps, date, setAt} stands until a LATER log (date after it, or same
+ * date but saved after it) beats it.
+ */
+export function computePR(entries, exerciseId, unit, manual) {
+  let best = null;
+  for (const e of entries) {
+    if (e.type !== 'gym' || e.exerciseId !== exerciseId || unitOf(e) !== unit) continue;
+    for (const s of setsOf(e)) {
+      if (!(s.reps > 0)) continue;
+      const c = { w: s.w ?? null, reps: s.reps, date: e.date, entryId: e.id, at: e.createdAt || 0 };
+      if (manual && !(c.date > manual.date || (c.date === manual.date && c.at > (manual.setAt || 0)))) continue;
+      if (!best || beats(c, best)) best = c;
+    }
+  }
+  if (manual && (!best || !beats(best, manual))) return { w: manual.w ?? null, reps: manual.reps, date: manual.date, manual: true };
+  return best;
+}
+
+// ---------- matching logged sets to target sets ----------
+export const meets = (s, t) => (t.reps == null || (s.reps || 0) >= t.reps) && (t.w == null || wv(s.w) >= t.w);
+
+/** Maximum matching: each target set needs its own logged set that is at or above it. */
+export function matchSets(sets, targets) {
+  const owner = new Array(sets.length).fill(-1);
+  const matchOf = new Array(targets.length).fill(-1);
+  const tryT = (ti, seen) => {
+    for (let si = 0; si < sets.length; si++) {
+      if (seen[si] || !meets(sets[si], targets[ti])) continue;
+      seen[si] = true;
+      if (owner[si] < 0 || tryT(owner[si], seen)) { owner[si] = ti; matchOf[ti] = si; return true; }
+    }
+    return false;
+  };
+  for (let ti = 0; ti < targets.length; ti++) tryT(ti, new Array(sets.length).fill(false));
+  return matchOf.map((m) => m >= 0);
+}
+
+// ---------- targets (shared by recurring goals and day plans) ----------
+// { metric:'sets', target, groupId? | exerciseId?, reps?, w?, unit?, list?:[{reps,w}] }
+// { metric:'km'|'duration'|'steps'|'calories'|'gymDays'|'activeDays', target, activity? }
+export const isDetailed = (t) => t.metric === 'sets' && !!t.exerciseId && (t.list?.length > 0 || t.reps != null || t.w != null);
+export function targetSets(t) {
+  if (t.list?.length) return t.list;
+  return Array.from({ length: Number(t.target) || 0 }, () => ({ reps: t.reps ?? null, w: t.w ?? null }));
+}
+
+export function evalTarget(t, entries, range, { stepsActive = 10000 } = {}) {
+  let done, target = Number(t.target) || 0, detail = null;
+  if (t.metric === 'sets') {
+    let gym = entries.filter((e) => e.type === 'gym' && inRange(e, range));
+    if (t.exerciseId) gym = gym.filter((e) => e.exerciseId === t.exerciseId);
+    else if (t.groupId) gym = gym.filter((e) => e.groupId === t.groupId);
+    if (isDetailed(t)) {
+      const targets = targetSets(t);
+      const needsW = targets.some((x) => x.w != null);
+      const sets = gym.filter((e) => !needsW || unitOf(e) === (t.unit || 'kg')).flatMap(setsOf);
+      const ok = matchSets(sets, targets);
+      done = ok.filter(Boolean).length; target = targets.length;
+      detail = targets.map((x, i) => ({ ...x, done: ok[i] }));
+    } else {
+      done = gym.reduce((a, e) => a + setsOf(e).length, 0);
+    }
+  } else {
+    done = metricValue(entries, t.metric, range, { activity: t.activity, stepsActive });
+  }
+  return { done, target, remaining: Math.max(0, target - done), met: target > 0 && done >= target, pct: target > 0 ? Math.min(1, done / target) : 0, detail };
+}
+
+// ---------- goal versions (so editing never rewrites history) ----------
+export const goalActiveOn = (g, date) => (g.from || '0000-01-01') <= date && (!g.to || date <= g.to);
+/**
+ * Editing a goal: if it started before today the old version is closed yesterday and a new
+ * version starts today. Returns {close, create, update} records to write.
+ */
+export function editGoalPlan(old, changes, today, newId) {
+  const from = old.from || '0000-01-01';
+  if (from >= today) return { update: { ...old, ...changes } };
+  return {
+    close: { ...old, to: addDays(today, -1) },
+    create: { ...old, ...changes, id: newId, from: today, to: undefined, lineage: old.lineage || old.id, createdAt: undefined },
+  };
+}
+export function deleteGoalPlan(old, today) {
+  return (old.from || '0000-01-01') >= today ? { remove: old.id } : { close: { ...old, to: addDays(today, -1) } };
+}
+
+// ---------- day types, schedule and single-date plans ----------
+export const DAY_TYPES = [
+  { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
+  { key: 'gym', label: 'Other gym' }, { key: 'rest', label: 'Rest' },
+];
+/** Colour family for a type: custom types share the "other gym" colour. */
+export const typeFamily = (type) => (['push', 'pull', 'legs', 'rest'].includes(type) ? type : 'gym');
+export function typeLabel(type, customTypes = []) {
+  if (!type) return '';
+  if (type.startsWith('custom:')) return customTypes.find((c) => 'custom:' + c.id === type)?.name || 'Gym';
+  return DAY_TYPES.find((d) => d.key === type)?.label || type;
+}
+/** Short label for calendar cells. */
+export const typeShort = (type, customTypes) => (type === 'gym' ? 'Gym' : typeLabel(type, customTypes));
+
+export function weekdayIndex(date) { // Mon = 1 … Sun = 7
+  const [y, m, d] = date.split('-').map(Number);
+  return ((new Date(y, m - 1, d, 12).getDay() + 6) % 7) + 1;
+}
+
+/** Plan for a date: a single-date plan wins, else the schedule version in force that day. */
+export function planFor(date, plans) {
+  const o = plans.find((p) => p.kind === 'day' && p.date === date);
+  if (o) return o.type ? { type: o.type, items: o.items || [], source: 'date', record: o } : null;
+  const sched = scheduleOn(date, plans);
+  const d = sched?.days?.[weekdayIndex(date)];
+  return d?.type ? { type: d.type, items: d.items || [], source: 'schedule' } : null;
+}
+export function scheduleOn(date, plans) {
+  return plans.filter((p) => p.kind === 'schedule' && p.from <= date).sort((a, b) => (a.from < b.from ? 1 : -1))[0] || null;
+}
+/** The schedule as of today (or the earliest future version). */
+export function currentSchedule(plans, today) {
+  return scheduleOn(today, plans) || plans.filter((p) => p.kind === 'schedule').sort((a, b) => (a.from < b.from ? -1 : 1))[0] || null;
+}
+
+/**
+ * Status of a date: {type, status, items}. status: 'planned' | 'completed' | 'partial' | 'missed' | 'rest'.
+ * Days without a plan but with gym logs count as completed "other gym" days. Null = nothing to show.
+ */
+export function dayStatus(date, today, plan, entries, opts = {}) {
+  const hasGym = entries.some((e) => e.type === 'gym' && e.date === date);
+  if (!plan) return hasGym ? { type: 'gym', status: 'completed', items: [], planned: false } : null;
+  if (plan.type === 'rest') return { type: 'rest', status: 'rest', items: [], planned: true };
+  const range = { start: date, end: date };
+  const items = plan.items.map((it) => ({ item: it, ...evalTarget(it, entries, range, opts) }));
+  let status;
+  if (date > today) status = 'planned';
+  else if (!items.length) status = hasGym ? 'completed' : date < today ? 'missed' : 'planned';
+  else if (items.every((i) => i.met)) status = 'completed';
+  else if (items.some((i) => i.done > 0)) status = 'partial';
+  else status = date < today ? 'missed' : 'planned';
+  return { type: plan.type, status, items, planned: true };
+}
+
+// ---------- v2 -> v3 data upgrade ----------
+export const DEFAULT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Calves', 'Core'];
+
+/**
+ * Upgrade data in place-safe way. Idempotent: running it on already-upgraded data changes nothing.
+ * Returns { groups, exercises, entries, goals, changed: {store: [records to write]}, needed }.
+ */
+export function migrate(data, { uid }) {
+  const groups = [...(data.groups || [])];
+  const exercises = [...(data.exercises || [])];
+  const changed = { groups: [], exercises: [], entries: [], goals: [] };
+  if (!groups.length) {
+    for (const [i, name] of DEFAULT_GROUPS.entries()) { const g = { id: uid(), name, order: i }; groups.push(g); changed.groups.push(g); }
+  }
+  let unassigned = groups.find((g) => g.unassigned);
+  const unassignedId = () => {
+    if (!unassigned) {
+      unassigned = { id: uid(), name: 'Unassigned', order: 999, unassigned: true };
+      groups.push(unassigned); changed.groups.push(unassigned);
+    }
+    return unassigned.id;
+  };
+  // Most-used spelling of each legacy name becomes the library name.
+  const spell = new Map();
+  for (const e of data.entries || []) {
+    if (e.type !== 'gym' || e.exerciseId || !normEx(e.exercise)) continue;
+    const k = normEx(e.exercise), n = tidyName(e.exercise);
+    if (!spell.has(k)) spell.set(k, new Map());
+    spell.get(k).set(n, (spell.get(k).get(n) || 0) + 1);
+  }
+  const byKey = new Map(exercises.map((x) => [normEx(x.name), x]));
+  const ensureEx = (name) => {
+    const k = normEx(name);
+    if (byKey.has(k)) return byKey.get(k);
+    const best = spell.has(k) ? [...spell.get(k)].sort((a, b) => b[1] - a[1])[0][0] : tidyName(name);
+    const ex = { id: uid(), name: best, groupId: unassignedId(), unit: 'kg' };
+    exercises.push(ex); byKey.set(k, ex); changed.exercises.push(ex);
+    return ex;
+  };
+
+  const entries = (data.entries || []).map((e) => {
+    if (e.type !== 'gym') return e;
+    if (e.exerciseId && Array.isArray(e.setList)) return e;
+    const ex = e.exerciseId ? exercises.find((x) => x.id === e.exerciseId) : ensureEx(e.exercise || 'Unnamed exercise');
+    const setList = setsOf(e).map((s) => ({ reps: s.reps, w: s.w }));
+    const up = { ...e, exerciseId: ex?.id ?? e.exerciseId, exercise: ex?.name ?? e.exercise, groupId: e.groupId ?? ex?.groupId, unit: e.unit || 'kg', setList, sets: setList.length };
+    delete up.reps; delete up.weight;
+    changed.entries.push(up);
+    return up;
+  });
+  const goals = (data.goals || []).map((g) => {
+    let up = g;
+    if (!g.from) up = { ...up, from: '0000-01-01' };
+    if (g.metric === 'sets' && g.exercise && !g.exerciseId) {
+      up = { ...up, exerciseId: ensureEx(g.exercise).id };
+      delete up.exercise;
+    }
+    if (up !== g) changed.goals.push(up);
+    return up;
+  });
+  const needed = Object.values(changed).some((a) => a.length > 0);
+  return { groups, exercises, entries, goals, changed, needed };
+}

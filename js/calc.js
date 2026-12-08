@@ -23,6 +23,7 @@ export const METRICS = {
   steps: { label: 'Steps', unit: 'steps', dp: 0 },
   gymDays: { label: 'Gym days', unit: 'days', dp: 0 },
   duration: { label: 'Duration', unit: 'min', dp: 0 },
+  calories: { label: 'Calories', unit: 'kcal', dp: 0 },
   activeDays: { label: 'Active days', unit: 'days', dp: 0 },
 };
 export const PERIODS = { daily: 'Daily', weekly: 'Weekly (Mon–Sun)', monthly: 'Monthly' };
@@ -50,6 +51,7 @@ export function metricValue(entries, metric, range, { activity, exercise, stepsA
     case 'km': return sum(list, 'distance');
     case 'steps': return sum(list.filter((e) => e.type === 'steps'), 'steps');
     case 'duration': return sum(list, 'duration');
+    case 'calories': return sum(list, 'calories');
     case 'gymDays': return new Set(list.filter((e) => e.type === 'gym').map((e) => e.date)).size;
     case 'activeDays': return activeDates(list, stepsActive).size;
     default: return 0;

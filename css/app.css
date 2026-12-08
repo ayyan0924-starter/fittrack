@@ -236,3 +236,13 @@ tr.clickable:active { background: var(--surface-2); }
   .filters { grid-template-columns: repeat(4, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- v3: library, plans, calendar ---------- */
+input[type=search] { width: 100%; min-height: var(--tap); padding: 10px 12px; font-size: 17px; border: 1px solid var(--border);
+  border-radius: 12px; background: var(--surface-2); -webkit-appearance: none; appearance: none; }
+.card.inset { background: var(--surface-2); box-shadow: none; border: 0; }
+.big-pr { font-size: 26px; font-weight: 800; margin: 0 0 4px; font-variant-numeric: tabular-nums; }
+.group-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 4px; align-items: center; margin-bottom: 8px; }
+.icon-btn.danger { color: var(--danger); font-size: 18px; }
+.icon-btn:disabled { opacity: 0.3; }
+.notice { border-left: 4px solid var(--accent); }

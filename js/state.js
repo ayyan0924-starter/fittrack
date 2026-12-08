@@ -1,7 +1,8 @@
 // In-memory mirror of IndexedDB, loaded once at start-up and kept in sync on every write.
 import * as db from './db.js';
 import { uid } from './util.js';
-import { normEx, tidyName } from './calc.js';
+import { normEx } from './calc.js';
+import { migrate } from './strength.js';
 
 export const DEFAULT_MEASUREMENTS = [
   { key: 'chest', label: 'Chest' },
@@ -15,21 +16,41 @@ const DEFAULT_SETTINGS = {
   stepsActive: 10000,       // steps needed for a steps-only day to count as active
   measurements: DEFAULT_MEASUREMENTS,
   bodyGoals: { weight: null, m: {} },
+  dayTypes: [],             // custom day types [{id, name}] (share the "other gym" colour)
+};
+const DATA_STORES = ['entries', 'types', 'goals', 'body', 'groups', 'exercises', 'templates', 'plans', 'prs'];
+
+export const state = {
+  entries: [], types: [], goals: [], body: [], groups: [], exercises: [], templates: [], plans: [], prs: [],
+  settings: { ...DEFAULT_SETTINGS }, upgraded: null,
 };
 
-export const state = { entries: [], types: [], goals: [], body: [], settings: { ...DEFAULT_SETTINGS } };
-
 export async function load() {
-  const [entries, types, goals, body, settingsRows] = await Promise.all(
-    ['entries', 'types', 'goals', 'body', 'settings'].map((s) => db.all(s)));
-  Object.assign(state, { entries, types, goals, body });
+  const rows = await Promise.all([...DATA_STORES, 'settings'].map((s) => db.all(s)));
+  DATA_STORES.forEach((s, i) => { state[s] = rows[i]; });
   state.settings = { ...DEFAULT_SETTINGS };
-  for (const r of settingsRows) state.settings[r.key] = r.value;
+  for (const r of rows[rows.length - 1]) state.settings[r.key] = r.value;
+  await upgradeIfNeeded();
+}
+
+/**
+ * Bring older data (v1/v2 app, or an old backup that was just imported) up to the v3 shape.
+ * A full copy is saved on the device first. Safe to run on every start: it only writes what changed.
+ */
+async function upgradeIfNeeded() {
+  const m = migrate(state, { uid });
+  if (!m.needed) return;
+  const legacy = m.changed.entries.length + m.changed.goals.length > 0;
+  if (legacy) await db.saveSnapshot('Before upgrading to FitTrack v3', backupData());
+  await db.putMany(m.changed);
+  Object.assign(state, { groups: m.groups, exercises: m.exercises, entries: m.entries, goals: m.goals });
+  if (legacy) state.upgraded = { exercises: m.changed.exercises.length, entries: m.changed.entries.length, goals: m.changed.goals.length };
 }
 
 export async function save(store, obj) {
   const now = Date.now();
   const rec = { ...obj, id: obj.id || uid(), createdAt: obj.createdAt || now, updatedAt: now };
+  for (const k of Object.keys(rec)) if (rec[k] === undefined) delete rec[k];
   await db.put(store, rec);
   const list = state[store];
   const i = list.findIndex((x) => x.id === rec.id);
@@ -47,30 +68,30 @@ export async function setSetting(key, value) {
   state.settings[key] = value;
 }
 
-/**
- * Exercise names, most recently used first, one per exercise (matched ignoring
- * capitals/extra spaces). Each is shown in its most-used spelling; ties go to the newest.
- */
+// ---------- library lookups ----------
+export const groupById = (id) => state.groups.find((g) => g.id === id);
+export const exerciseById = (id) => state.exercises.find((x) => x.id === id);
+export const groupName = (id) => groupById(id)?.name || 'Deleted group';
+/** Current name of an entry's exercise (falls back to the name saved on the entry). */
+export const exerciseName = (e) => exerciseById(e.exerciseId)?.name || e.exercise || 'Exercise';
+export const sortedGroups = () => [...state.groups].sort((a, b) => (a.order ?? 0) - (b.order ?? 0) || a.name.localeCompare(b.name));
+export const findExerciseByName = (name) => state.exercises.find((x) => normEx(x.name) === normEx(name));
+
+/** Exercise names, most recently used first (used by the stats filter). */
 export function exerciseNames() {
-  const groups = new Map(); // key -> Map(spelling -> count), insertion order = recency
-  const gym = state.entries.filter((e) => e.type === 'gym' && e.exercise).sort(byNewest);
-  for (const e of gym) {
-    const k = normEx(e.exercise);
-    if (!k) continue;
-    if (!groups.has(k)) groups.set(k, new Map());
-    const g = groups.get(k), name = tidyName(e.exercise);
-    g.set(name, (g.get(name) || 0) + 1);
-  }
-  return [...groups.values()].map((g) => [...g].reduce((best, cur) => (cur[1] > best[1] ? cur : best))[0]);
+  const used = [...new Set(state.entries.filter((e) => e.type === 'gym').sort(byNewest).map((e) => e.exerciseId))];
+  return used.map((id) => exerciseById(id)?.name).filter(Boolean);
 }
 
 export const byNewest = (a, b) => (a.date === b.date ? (b.createdAt || 0) - (a.createdAt || 0) : a.date < b.date ? 1 : -1);
 
+function backupData() {
+  const settings = Object.entries(state.settings).map(([key, value]) => ({ key, value }));
+  const data = { settings };
+  for (const s of DATA_STORES) data[s] = state[s];
+  return data;
+}
 /** Build a backup object from the in-memory state (synchronous, so the share sheet keeps its user gesture). */
 export function snapshot() {
-  const settings = Object.entries(state.settings).map(([key, value]) => ({ key, value }));
-  return {
-    app: 'fittrack', schema: 1, exportedAt: new Date().toISOString(),
-    data: { entries: state.entries, types: state.types, goals: state.goals, body: state.body, settings },
-  };
+  return { app: 'fittrack', schema: db.BACKUP_SCHEMA, exportedAt: new Date().toISOString(), data: backupData() };
 }

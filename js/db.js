@@ -1,7 +1,9 @@
 // IndexedDB storage. All data lives on the device.
 const DB_NAME = 'fittrack';
-const DB_VERSION = 1;
-export const STORES = ['entries', 'types', 'goals', 'body', 'settings'];
+const DB_VERSION = 2; // v2 (app v3): exercise library, templates, plans, manual PRs, upgrade snapshots
+// Stores included in backups (snapshots are an on-device safety copy and are not exported).
+export const STORES = ['entries', 'types', 'goals', 'body', 'settings', 'groups', 'exercises', 'templates', 'plans', 'prs'];
+export const BACKUP_SCHEMA = 3;
 
 let dbPromise;
 function open() {
@@ -21,9 +23,17 @@ function open() {
         db.createObjectStore('body', { keyPath: 'id' }).createIndex('date', 'date');
       }
       if (!db.objectStoreNames.contains('settings')) db.createObjectStore('settings', { keyPath: 'key' });
+      for (const s of ['groups', 'exercises', 'templates', 'plans', 'prs', 'snapshots']) {
+        if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id' });
+      }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      db.onversionchange = () => { db.close(); location.reload(); }; // a newer app version needs the database
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
+    req.onblocked = () => console.warn('Database upgrade waiting for another FitTrack tab to close');
   });
   return dbPromise;
 }
@@ -61,7 +71,7 @@ export const setSetting = (key, value) => put('settings', { key, value });
 export async function exportAll() {
   const data = {};
   for (const s of STORES) data[s] = await all(s);
-  return { app: 'fittrack', schema: DB_VERSION, exportedAt: new Date().toISOString(), data };
+  return { app: 'fittrack', schema: BACKUP_SCHEMA, exportedAt: new Date().toISOString(), data };
 }
 
 /** Validate then load a backup. mode 'replace' wipes first; 'merge' upserts by id. */
@@ -84,6 +94,22 @@ export async function importAll(backup, mode = 'replace') {
       for (const r of backup.data[s] || []) os.put(r);
     }
   });
+}
+
+/** Keep a full copy of the data on the device before an upgrade changes it (newest 3 kept). */
+export async function saveSnapshot(reason, data) {
+  const snap = { id: 'snap-' + Date.now(), createdAt: new Date().toISOString(), reason, data };
+  await put('snapshots', snap);
+  const all_ = (await all('snapshots')).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1));
+  for (const old of all_.slice(3)) await del('snapshots', old.id);
+  return snap;
+}
+
+/** Write many records to several stores in one transaction. */
+export async function putMany(byStore) {
+  const stores = Object.keys(byStore).filter((s) => byStore[s].length);
+  if (!stores.length) return;
+  await tx(stores, 'readwrite', (t) => { for (const s of stores) for (const r of byStore[s]) t.objectStore(s).put(r); });
 }
 
 export async function wipeAll() {
