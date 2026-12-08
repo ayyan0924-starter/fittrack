@@ -6,7 +6,7 @@ const ASSETS = [
   './js/app.js', './js/util.js', './js/db.js', './js/state.js', './js/calc.js',
   './js/log.js', './js/settings.js', './js/goals.js', './js/rings.js', './js/body.js',
   './js/home.js', './js/stats.js', './js/charts.js',
-  './js/strength.js', './js/library.js', './js/gymform.js',
+  './js/strength.js', './js/library.js', './js/gymform.js', './js/targets.js', './js/plans.js',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
 ];
 

@@ -252,3 +252,14 @@ input[type=search] { width: 100%; min-height: var(--tap); padding: 10px 12px; fo
 .set-row.head { font-size: 12px; color: var(--text-2); font-weight: 650; text-transform: uppercase; }
 .set-n { font-weight: 700; color: var(--text-2); text-align: center; }
 .pick-list .list-row { min-height: 52px; }
+.ring-spec { font-size: 12px; color: var(--text-2); }
+.ticks { display: inline-flex; gap: 3px; font-size: 13px; color: var(--text-2); }
+.tick.on { color: var(--good); font-weight: 800; }
+.progress-line { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.progress-line:last-child { border-bottom: 0; }
+.pl-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pl-left { font-size: 14px; color: var(--text-2); white-space: nowrap; }
+.progress-line.met .pl-left { color: var(--good); font-weight: 700; }
+.bar-track { height: 8px; border-radius: 4px; background: var(--track); margin: 6px 0 4px; overflow: hidden; }
+.bar-fill { height: 100%; background: var(--accent); border-radius: 4px; }
+.progress-line.met .bar-fill { background: var(--good); }

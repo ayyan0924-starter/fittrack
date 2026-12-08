@@ -2,7 +2,7 @@ import { h, toDateStr, todayStr, fmtDate, fmtMonth, fmtNum, fmtDuration, addMont
 import { state, byNewest } from './state.js';
 import { periodRange, metricValue, goalProgress, activeDates, streaks, PERIODS } from './calc.js';
 import { goalRingCard } from './rings.js';
-import { goalSheet } from './goals.js';
+import { goalSheet, goalsOn, progressOf } from './goals.js';
 import { topbar, entryRow, editEntrySheet } from './log.js';
 
 let period = sessionStorage.getItem('homePeriod') || 'daily';
@@ -36,15 +36,15 @@ function progressCard(ctx, today) {
   const sub = period === 'daily' ? fmtDate(today, { weekday: true }) : period === 'weekly'
     ? `${fmtDate(range.start)} – ${fmtDate(range.end)}` : fmtMonth(range.start);
   const tiles = [
-    [fmtNum(v('sets'), 0), 'sets'], [fmtNum(v('km'), 2), 'km'], [fmtNum(v('steps'), 0), 'steps'], [fmtDuration(v('duration')), 'duration'],
+    [fmtNum(v('sets'), 0), 'sets'], [fmtNum(v('km'), 2), 'km'], [fmtNum(v('steps'), 0), 'steps'], [fmtDuration(v('duration')), 'duration'], [fmtNum(v('calories'), 0), 'kcal'],
   ];
   if (period !== 'daily') tiles.push([v('gymDays'), 'gym days'], [v('activeDays'), 'active days']);
-  const goals = state.goals.filter((g) => g.period === period);
+  const goals = goalsOn(today).filter((g) => g.period === period);
   return h('div', { class: 'card', id: 'progress' },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Progress'), h('span', { class: 'muted small' }, sub)),
     h('div', { class: 'tiles' }, tiles.map(([val, label]) => h('div', { class: 'tile' }, h('strong', {}, String(val)), h('span', {}, label)))),
     goals.length
-      ? h('div', { class: 'rings', style: 'margin-top:14px' }, goals.map((g) => goalRingCard(g, goalProgress(g, state.entries, today, opt), () => goalSheet(ctx, g))))
+      ? h('div', { class: 'rings', style: 'margin-top:14px' }, goals.map((g) => goalRingCard(g, progressOf(g, today), () => goalSheet(ctx, g))))
       : h('p', { class: 'muted small', style: 'margin:12px 0 0' }, `No ${PERIODS[period].replace(/ \(.*\)/, '').toLowerCase()} goals yet. `, h('a', { href: '#/goals' }, 'Add one')));
 }
 

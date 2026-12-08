@@ -1,6 +1,6 @@
-import { h, fmtNum, fmtDuration } from './util.js';
-import { METRICS, BUILTIN } from './calc.js';
-import { state } from './state.js';
+import { h, fmtNum } from './util.js';
+import { METRICS } from './calc.js';
+import { targetTitle, targetSpec, fmtTargetValue, fmtDone } from './targets.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
 const svg = (tag, attrs) => {
@@ -26,33 +26,18 @@ export function compact(n, dp = 0) {
   return n >= 10000 ? fmtNum(n / 1000, 1) + 'k' : fmtNum(n, dp);
 }
 
-export function fmtMetric(metric, v) {
-  if (metric === 'duration') return fmtDuration(v);
-  return fmtNum(v, METRICS[metric]?.dp ?? 1);
-}
-
-export function activityLabel(key) {
-  if (!key || key === 'any') return '';
-  if (key.startsWith('custom:')) return state.types.find((t) => 'custom:' + t.id === key)?.name || 'Custom';
-  return BUILTIN.find((b) => b.key === key)?.name || key;
-}
-
-export function goalTitle(g) {
-  const a = g.metric === 'sets' && g.exercise ? g.exercise : activityLabel(g.activity);
-  return METRICS[g.metric].label + (a ? ` · ${a}` : '');
-}
-
-const SINGULAR = { sets: 'set', steps: 'step', days: 'day' };
-
-/** A tappable card with ring + title + remaining text for one goal's progress. */
+/** A tappable card with ring + title + remaining text for one goal (or plan target). p = evalTarget result. */
 export function goalRingCard(g, p, onTap) {
-  const unit = METRICS[g.metric].unit;
-  const centerVal = g.metric === 'duration' ? fmtNum(p.done, 0) : fmtMetric(g.metric, p.done);
-  const left = g.metric === 'duration' ? '' : ' ' + (p.remaining === 1 ? SINGULAR[unit] || unit : unit);
-  const sub = p.met ? 'Goal met ✓' : `${fmtMetric(g.metric, p.remaining)}${left} to go`;
-  const label = `${goalTitle(g)}: ${fmtMetric(g.metric, p.done)} of ${fmtMetric(g.metric, p.target)} ${unit}. ${p.met ? 'Goal met.' : sub + '.'}`;
-  return h('button', { class: 'ring-card', type: 'button', onclick: onTap, 'aria-label': label, dataset: { goal: g.id } },
-    ring({ pct: p.pct, met: p.met, center: centerVal, centerSub: `of ${compact(p.target, METRICS[g.metric].dp)} ${unit}`, label }),
-    h('span', { class: 'ring-title' }, goalTitle(g)),
+  const unit = g.metric === 'sets' ? 'sets' : METRICS[g.metric].unit;
+  const center = g.metric === 'duration' ? fmtNum(p.done, 0) : compact(p.done, METRICS[g.metric]?.dp ?? 0);
+  const sub = p.met ? 'Goal met ✓' : `${fmtTargetValue(g, p.remaining)} to go`;
+  const title = targetTitle(g);
+  const spec = targetSpec(g);
+  const label = `${title}: ${fmtDone(g, p.done)} of ${spec}. ${p.met ? 'Goal met.' : sub + '.'}`;
+  return h('button', { class: 'ring-card', type: 'button', onclick: onTap, 'aria-label': label, dataset: { goal: g.id || '' } },
+    ring({ pct: p.pct, met: p.met, center, centerSub: `of ${compact(p.target, METRICS[g.metric]?.dp ?? 0)} ${unit}`, label }),
+    h('span', { class: 'ring-title' }, title),
+    p.detail ? h('span', { class: 'ring-spec' }, spec) : null,
+    p.detail ? h('span', { class: 'ticks', 'aria-hidden': 'true' }, p.detail.map((d) => h('span', { class: d.done ? 'tick on' : 'tick' }, d.done ? '✓' : '○'))) : null,
     h('span', { class: 'ring-sub' + (p.met ? ' met' : '') }, sub));
 }

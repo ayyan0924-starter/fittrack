@@ -1,121 +1,99 @@
-import { h, todayStr, fmtDate, fmtMonth, num, toast, openSheet, field, segmented } from './util.js';
-import { state, save, remove, exerciseNames } from './state.js';
-import { METRICS, PERIODS, goalProgress, normEx, tidyName } from './calc.js';
+import { h, todayStr, fmtDate, fmtMonth, toast, openSheet, segmented, uid, addDays } from './util.js';
+import { state, save, remove } from './state.js';
+import { PERIODS, periodRange } from './calc.js';
+import { evalTarget, goalActiveOn } from './strength.js';
 import { goalRingCard } from './rings.js';
+import { targetEditor } from './targets.js';
 import { topbar } from './log.js';
+import * as plans from './plans.js';
 
 const ORDER = ['daily', 'weekly', 'monthly'];
 const SUGGESTIONS = [
-  { period: 'daily', metric: 'steps', target: 10000 },
-  { period: 'weekly', metric: 'gymDays', target: 3 },
-  { period: 'weekly', metric: 'km', target: 15 },
-  { period: 'monthly', metric: 'sets', target: 200 },
+  { period: 'daily', metric: 'steps', target: 10000, label: 'Daily: 10,000 steps' },
+  { period: 'weekly', metric: 'gymDays', target: 3, label: 'Weekly: 3 gym days' },
+  { period: 'weekly', metric: 'km', target: 15, label: 'Weekly: 15 km' },
+  { period: 'monthly', metric: 'sets', target: 200, label: 'Monthly: 200 sets' },
 ];
+let tab = sessionStorage.getItem('goalsTab') || 'goals';
+
+export const goalsOn = (date) => state.goals.filter((g) => goalActiveOn(g, date));
+export const progressOf = (g, ref, asOf) => {
+  const r = periodRange(g.period, ref);
+  return evalTarget(g, state.entries, { start: r.start, end: asOf && asOf < r.end ? asOf : r.end }, { stepsActive: state.settings.stepsActive });
+};
 
 export function render(main, ctx) {
+  const tabs = segmented([{ value: 'goals', label: 'Goals' }, { value: 'schedule', label: 'Week plan' }, { value: 'templates', label: 'Templates' }],
+    tab, (v) => { tab = v; sessionStorage.setItem('goalsTab', v); ctx.rerender(); });
+  const content = tab === 'schedule' ? plans.scheduleView(ctx) : tab === 'templates' ? plans.templatesView(ctx) : goalsView(ctx);
+  const action = tab === 'goals' ? h('button', { class: 'btn small primary', type: 'button', id: 'add-goal', onclick: () => goalSheet(ctx) }, '+ Goal')
+    : tab === 'templates' ? h('button', { class: 'btn small primary', type: 'button', id: 'add-template', onclick: () => plans.templateSheet(ctx) }, '+ Template') : null;
+  main.replaceChildren(topbar('Goals', action), h('section', { class: 'stack' }, tabs, ...content));
+}
+
+function goalsView(ctx) {
   const today = todayStr();
   const sections = [];
+  sections.push(h('a', { class: 'btn', href: `#/day/${today}`, id: 'today-plan' }, 'Today’s plan & history →'));
   for (const period of ORDER) {
-    const goals = state.goals.filter((g) => g.period === period);
+    const goals = goalsOn(today).filter((g) => g.period === period);
     if (!goals.length) continue;
-    const first = goalProgress(goals[0], state.entries, today);
-    const when = period === 'daily' ? 'Today' : period === 'weekly'
-      ? `${fmtDate(first.range.start)} – ${fmtDate(first.range.end)}` : fmtMonth(first.range.start);
+    const r = periodRange(period, today);
+    const when = period === 'daily' ? 'Today' : period === 'weekly' ? `${fmtDate(r.start)} – ${fmtDate(r.end)}` : fmtMonth(r.start);
     sections.push(h('div', { class: 'card', dataset: { period } },
       h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, PERIODS[period].replace(/ \(.*\)/, '')), h('span', { class: 'muted small' }, when)),
-      h('div', { class: 'rings' }, goals.map((g) =>
-        goalRingCard(g, goalProgress(g, state.entries, today, { stepsActive: state.settings.stepsActive }), () => goalSheet(ctx, g))))));
+      h('div', { class: 'rings' }, goals.map((g) => goalRingCard(g, progressOf(g, today), () => goalSheet(ctx, g))))));
   }
-  if (!sections.length) {
+  if (sections.length === 1) {
     sections.push(h('div', { class: 'card' },
       h('h2', { class: 'card-title' }, 'No goals yet'),
-      h('p', { class: 'muted' }, 'Set daily, weekly (Mon–Sun) or monthly targets. Tap a suggestion to start:'),
-      h('div', { class: 'btn-col' }, SUGGESTIONS.map((s) => h('button', {
-        class: 'btn', type: 'button', onclick: async () => { await save('goals', s); toast('Goal added'); ctx.rerender(); },
-      }, `${PERIODS[s.period].replace(/ \(.*\)/, '')}: ${s.target.toLocaleString()} ${METRICS[s.metric].unit === 'days' ? METRICS[s.metric].label.toLowerCase() : METRICS[s.metric].unit}`)))));
+      h('p', { class: 'muted' }, 'Set daily, weekly (Mon–Sun) or monthly targets for muscle groups, exercises (sets × reps × weight) or cardio. Tap a suggestion to start:'),
+      h('div', { class: 'btn-col' }, SUGGESTIONS.map(({ label, ...s }) => h('button', {
+        class: 'btn', type: 'button', onclick: async () => { await save('goals', { ...s, from: today }); toast('Goal added'); ctx.rerender(); },
+      }, label)))));
   }
-  main.replaceChildren(
-    topbar('Goals', h('button', { class: 'btn small primary', type: 'button', id: 'add-goal', onclick: () => goalSheet(ctx) }, '+ Goal')),
-    h('section', { class: 'stack' }, sections));
+  sections.push(h('p', { class: 'muted small center' }, 'Changing or deleting a goal applies from today. Past days keep the goal they had.'));
+  return sections;
 }
 
-function activityOptions(metric) {
-  const custom = state.types.map((t) => ({ value: 'custom:' + t.id, label: t.name, distance: t.distance !== false }));
-  if (metric === 'km') return [{ value: 'any', label: 'All activities' }, { value: 'walk', label: 'Walk' }, { value: 'run', label: 'Run' }, ...custom.filter((c) => c.distance)];
-  if (metric === 'duration') return [{ value: 'any', label: 'All activities' }, { value: 'walk', label: 'Walk' }, { value: 'run', label: 'Run' }, ...custom];
-  return null;
-}
+const GOAL_FIELDS = ['metric', 'target', 'groupId', 'exerciseId', 'reps', 'w', 'unit', 'list', 'activity'];
+const sameGoal = (a, b) => a.period === b.period && GOAL_FIELDS.every((k) => JSON.stringify(a[k] ?? null) === JSON.stringify(b[k] ?? null));
 
 export function goalSheet(ctx, existing) {
-  const g = existing || { period: 'weekly', metric: 'km' };
-  let period = g.period;
-  const metricSel = h('select', { name: 'metric' },
-    Object.entries(METRICS).map(([k, m]) => h('option', { value: k, selected: k === g.metric }, m.label)));
-  const activityHost = h('div');
-  const target = h('input', { name: 'target', type: 'text', inputmode: 'decimal', value: g.target ?? '' });
-  const unitLabel = h('span', { class: 'field-label' });
+  const today = todayStr();
+  let period = existing?.period || 'weekly';
+  const opts = { period };
+  const editor = targetEditor(existing || { metric: 'sets' }, opts);
   const err = h('p', { class: 'form-error', role: 'alert' });
-  let activitySel = null;
-  // Sets goals can target one exercise (blank = all exercises).
-  const names = exerciseNames();
-  const exInput = h('input', { name: 'exercise', type: 'text', list: 'goal-ex-list', autocomplete: 'off', autocapitalize: 'words',
-    placeholder: 'All exercises', value: g.exercise || '' });
-  const exHint = h('span', { class: 'field-hint' });
-  const exField = h('label', { class: 'field' }, h('span', { class: 'field-label' }, 'Exercise — optional'), exInput,
-    h('datalist', { id: 'goal-ex-list' }, names.map((n) => h('option', { value: n }))), exHint);
-  const syncExHint = () => {
-    const k = normEx(exInput.value);
-    exHint.textContent = !k ? 'Leave blank to count sets from every exercise.'
-      : names.some((n) => normEx(n) === k) ? 'Counts every entry with this name, ignoring capitals and extra spaces.'
-        : 'No past entries with this name yet. Sets will count once you log it.';
-  };
-  exInput.addEventListener('input', syncExHint);
-  syncExHint();
-
-  const sync = () => {
-    const m = metricSel.value;
-    unitLabel.textContent = `Target (${METRICS[m].unit === 'min' ? 'minutes' : METRICS[m].unit})`;
-    const opts = activityOptions(m);
-    activitySel = opts ? h('select', { name: 'activity' }, opts.map((o) => h('option', { value: o.value, selected: o.value === (g.activity || 'any') }, o.label))) : null;
-    activityHost.replaceChildren(activitySel ? field('Counts', activitySel) : m === 'sets' ? exField : '');
-    const hints = { gymDays: 'Days with at least one gym entry.', activeDays: 'Days with any activity (or enough steps — see Settings).', sets: 'Total gym sets, for all exercises or just one.', duration: 'Total minutes of walks, runs and custom activities.' };
-    hint.textContent = hints[m] || '';
-  };
-  const hint = h('p', { class: 'muted small' });
-  metricSel.addEventListener('change', sync);
-
   const form = h('form', { class: 'form', novalidate: true },
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Period'),
-      segmented(ORDER.map((p) => ({ value: p, label: PERIODS[p].replace(/ \(.*\)/, '') })), period, (v) => { period = v; })),
-    field('Measure', metricSel), hint, activityHost,
-    h('label', { class: 'field' }, unitLabel, target), err,
+      segmented(ORDER.map((p) => ({ value: p, label: PERIODS[p].replace(/ \(.*\)/, '') })), period, (v) => { period = v; opts.period = v; })),
+    editor.el, err,
+    existing && (existing.from || '') < today ? h('p', { class: 'muted small' }, `Changes apply from today. Days before ${fmtDate(today)} keep the old goal.`) : null,
     h('div', { class: 'btn-row' },
       h('button', { class: 'btn primary', type: 'submit' }, existing ? 'Save goal' : 'Add goal'),
       existing ? h('button', {
-        class: 'btn danger', type: 'button', onclick: async () => {
-          if (!confirm('Delete this goal?')) return;
-          await remove('goals', existing.id); sheet.close(); toast('Goal deleted'); ctx.rerender();
+        class: 'btn danger', type: 'button', id: 'delete-goal', onclick: async () => {
+          if (!confirm('Delete this goal? Past days keep showing it.')) return;
+          if ((existing.from || '0000-01-01') >= today) await remove('goals', existing.id);
+          else await save('goals', { ...existing, to: addDays(today, -1) });
+          sheet.close(); toast('Goal deleted'); ctx.rerender();
         },
       }, 'Delete') : null));
-  sync();
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    const t = num(target.value);
-    if (!(t > 0)) { err.textContent = 'Enter a target above 0.'; return; }
-    const metric = metricSel.value;
-    if (['gymDays', 'activeDays'].includes(metric)) {
-      const max = { daily: 1, weekly: 7, monthly: 31 }[period];
-      if (t > max) { err.textContent = `A ${period} goal can have at most ${max} day${max > 1 ? 's' : ''}.`; return; }
+    let t;
+    try { t = editor.read(); } catch (e) { err.textContent = e.message; return; }
+    const next = { period, ...t };
+    if (!existing) await save('goals', { ...next, from: today });
+    else if (sameGoal(existing, next)) { sheet.close(); return; }
+    else if ((existing.from || '0000-01-01') >= today) {
+      await save('goals', { id: existing.id, createdAt: existing.createdAt, from: existing.from, lineage: existing.lineage, ...next });
+    } else { // keep history: close the old version yesterday, start a new one today
+      await save('goals', { ...existing, to: addDays(today, -1) });
+      await save('goals', { ...next, id: uid(), from: today, lineage: existing.lineage || existing.id });
     }
-    const rec = { ...(existing || {}), period, metric, target: t };
-    const act = activitySel?.value;
-    if (act && act !== 'any') rec.activity = act; else delete rec.activity;
-    const exKey = metric === 'sets' ? normEx(exInput.value) : '';
-    if (exKey) { // use the spelling from past entries when the name matches one
-      rec.exercise = names.find((n) => normEx(n) === exKey) || tidyName(exInput.value);
-    } else delete rec.exercise;
-    await save('goals', rec);
     sheet.close(); toast(existing ? 'Goal saved' : 'Goal added'); ctx.rerender();
   });
   const sheet = openSheet(existing ? 'Edit goal' : 'New goal', form);
