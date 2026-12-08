@@ -1,19 +1,19 @@
 /* FitTrack — mobile-first, light/dark via [data-theme] on <html>. */
 :root {
   color-scheme: light;
-  --bg: #f4f5f7;
+  --bg: #ffffff;
   --surface: #ffffff;
-  --surface-2: #eef0f3;
-  --border: #dfe2e7;
-  --text: #191919;
-  --text-2: #5f6368;
-  --accent: #257de0;        /* series-1 light */
+  --surface-2: #f6f1f2;
+  --border: #e8dfe1;
+  --text: #1a1416;
+  --text-2: #64585b;
+  --accent: #800020;
   --accent-ink: #ffffff;
-  --accent-soft: #dbeafc;
-  --track: #e6e8ec;
+  --accent-soft: #f6e2e7;
+  --track: #efe6e8;
   --good: #0f7b2a;
   --danger: #c62828;
-  --grid: #e9ebee;
+  --grid: #f1eaeb;
   --radius: 16px;
   --tap: 48px;
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -23,19 +23,19 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #111214;
-  --surface: #1c1d20;
-  --surface-2: #26282c;
-  --border: #33363b;
-  --text: #efefef;
-  --text-2: #a0a4aa;
-  --accent: #338ced;        /* series-1 dark */
+  --bg: #000000;
+  --surface: #121011;
+  --surface-2: #1f1a1c;
+  --border: #30282a;
+  --text: #f3eeef;
+  --text-2: #aa9fa2;
+  --accent: #c4505f;
   --accent-ink: #ffffff;
-  --accent-soft: #1d3554;
-  --track: #2d3035;
+  --accent-soft: #3b1820;
+  --track: #2b2326;
   --good: #3cc35c;
   --danger: #ff6b6b;
-  --grid: #2a2c30;
+  --grid: #251f21;
 }
 
 * { box-sizing: border-box; }
@@ -75,7 +75,7 @@ a { color: var(--accent); }
 .tab-ico { width: 26px; height: 26px; }
 
 /* ---------- cards ---------- */
-.card { background: var(--surface); border-radius: var(--radius); padding: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+.card { background: var(--surface); border-radius: var(--radius); padding: 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgb(80 0 20 / 6%); }
 :root[data-theme="dark"] .card { box-shadow: none; border: 1px solid var(--border); }
 .card-title { font-size: 18px; font-weight: 700; margin-bottom: 10px; }
 .card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
@@ -123,7 +123,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 .segmented button { flex: 1; min-height: 42px; border: 0; background: transparent; border-radius: 10px; font-weight: 650; font-size: 15px;
   color: var(--text-2); padding: 0 12px; white-space: nowrap; cursor: pointer; }
 .segmented button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgb(0 0 0 / 12%); }
-:root[data-theme="dark"] .segmented button.active { background: #3a3d43; }
+:root[data-theme="dark"] .segmented button.active { background: #33292c; }
 .segmented.scroll { overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; }
 .segmented.scroll::-webkit-scrollbar { display: none; }
 .segmented.scroll button { flex: 0 0 auto; scroll-snap-align: start; }

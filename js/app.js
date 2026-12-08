@@ -37,7 +37,7 @@ export function applyTheme() {
   const t = state.settings.theme;
   const dark = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  $('meta[name="theme-color"]').setAttribute('content', dark ? '#111214' : '#f4f5f7');
+  $('meta[name="theme-color"]').setAttribute('content', dark ? '#000000' : '#ffffff');
 }
 
 async function start() {
