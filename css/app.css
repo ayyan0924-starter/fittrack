@@ -318,3 +318,9 @@ a.card.today-plan { display: block; color: var(--text); text-decoration: none; }
   .cal.v3 a.s-completed, .lg.s-completed i { background: var(--surface-2); box-shadow: inset 0 0 0 40px rgb(127 127 127 / 12%); }
   .cal.v3 a.s-partial, .lg.s-partial i { background: linear-gradient(to top, var(--track) 50%, transparent 50%); }
 }
+.group-picks { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.group-pick { display: grid; grid-template-columns: 28px 1fr 84px; gap: 10px; align-items: center; padding: 6px 10px; min-height: var(--tap);
+  border-bottom: 1px solid var(--border); font-weight: 600; }
+.group-pick:last-child { border-bottom: 0; }
+.group-pick input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--accent); }
+.group-pick input[type=text] { min-height: 40px; padding: 6px 10px; text-align: center; }

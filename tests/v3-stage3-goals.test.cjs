@@ -33,7 +33,7 @@ const SHOTS = process.env.SHOTS;
   console.log('Muscle-group goal counts sets from every exercise in the group');
   check(/Chest sets/.test(await card('Chest sets').textContent()) && /1 set to go/.test(await card('Chest sets').textContent()), 'existing Chest goal: 4 of 5 (bench 3 + fly 1)');
   await openNew(); await period('monthly'); await kind('group');
-  await page.selectOption('.sheet [name=t_group]', 'legs'); await page.fill('.sheet [name=t_target]', '10'); await submit();
+  await page.fill('.sheet [name=t_gsets_legs]', '10'); await submit();
   check(/7 sets to go/.test(await page.locator('[data-period=monthly] .ring-card', { hasText: 'Legs sets' }).textContent()), 'monthly Legs goal: 3 of 10');
 
   console.log('Exercise goal: sets × reps × weight (same for all sets)');
@@ -118,6 +118,25 @@ const SHOTS = process.env.SHOTS;
   g = await goals();
   check(g.find((x) => x.id === 'wk')?.to === day(-1) && await card('Gym days').count() === 0, 'older goal is ended yesterday (history kept), gone from today');
   if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: SHOTS + '/v3-goals.png', fullPage: true }); }
+
+  console.log('Several muscle groups in one go');
+  await openNew(); await period('daily');
+  check(await page.inputValue('.sheet [name=t_kind]') === 'group', 'new goals start on “Muscle group — sets”');
+  await submit();
+  check(/Tick at least one/.test(await err()), 'needs at least one group');
+  await page.check('.sheet [name=t_gpick_legs]'); await submit();
+  check(/Legs: target sets/.test(await err()), 'ticked group needs its sets');
+  await page.fill('.sheet [name=t_gsets_legs]', '12');
+  await page.fill('.sheet [name=t_gsets_chest]', '8');
+  check(await page.isChecked('.sheet [name=t_gpick_chest]'), 'typing sets ticks the group');
+  await submit();
+  check(/2 goals added/.test(await page.textContent('#toast')), 'one save adds 2 goals');
+  const daily = page.locator('[data-period=daily] .ring-card');
+  check(await daily.filter({ hasText: 'Legs sets' }).count() === 1 && /9 sets to go/.test(await daily.filter({ hasText: 'Legs sets' }).textContent()), 'daily Legs 12: 3 done, 9 to go');
+  check(await daily.filter({ hasText: 'Chest sets' }).count() === 2, 'daily Chest 8 added next to the existing Chest goal');
+  await daily.filter({ hasText: 'Legs sets' }).click(); await page.waitForSelector('.sheet [name=t_group]');
+  check(await page.inputValue('.sheet [name=t_group]') === 'legs' && await page.locator('.sheet [name=t_gpick_chest]').count() === 0, 'editing one shows just its own group');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
   console.log('Empty state suggestions');
   await page.evaluate(async () => { const s = await import('./js/state.js'); for (const x of [...s.state.goals]) await s.remove('goals', x.id); });

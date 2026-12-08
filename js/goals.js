@@ -62,8 +62,8 @@ const sameGoal = (a, b) => a.period === b.period && GOAL_FIELDS.every((k) => JSO
 export function goalSheet(ctx, existing) {
   const today = todayStr();
   let period = existing?.period || 'weekly';
-  const opts = { period };
-  const editor = targetEditor(existing || { metric: 'sets' }, opts);
+  const opts = { period, multiGroup: !existing }; // shared object: the editor sees period changes
+  const editor = targetEditor(existing || {}, opts);
   const err = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form', novalidate: true },
     h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Period'),
@@ -83,11 +83,14 @@ export function goalSheet(ctx, existing) {
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
-    let t;
-    try { t = editor.read(); } catch (e) { err.textContent = e.message; return; }
-    const next = { period, ...t };
-    if (!existing) await save('goals', { ...next, from: today });
-    else if (sameGoal(existing, next)) { sheet.close(); return; }
+    let all;
+    try { all = editor.readAll(); } catch (e) { err.textContent = e.message; return; }
+    if (!existing) {
+      for (const t of all) await save('goals', { period, ...t, from: today });
+      sheet.close(); toast(all.length > 1 ? `${all.length} goals added` : 'Goal added'); ctx.rerender(); return;
+    }
+    const next = { period, ...all[0] };
+    if (sameGoal(existing, next)) { sheet.close(); return; }
     else if ((existing.from || '0000-01-01') >= today) {
       await save('goals', { id: existing.id, createdAt: existing.createdAt, from: existing.from, lineage: existing.lineage, ...next });
     } else { // keep history: close the old version yesterday, start a new one today

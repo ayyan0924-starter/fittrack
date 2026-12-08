@@ -56,6 +56,8 @@ export function fmtTargetValue(t, v) {
 /**
  * Editor for one target. Returns { el, read } where read() gives a target object or throws an Error.
  * opts.kinds limits the choices; opts.period ('daily'|'weekly'|'monthly') bounds day-count targets.
+ * opts.multiGroup (new targets only): "Muscle group — sets" lists every group with its own sets
+ * field, so several groups can be set at once; readAll() then returns one target per ticked group.
  */
 export function targetEditor(init = {}, opts = {}) {
   const kinds = KINDS.filter((k) => !opts.kinds || opts.kinds.includes(k.k));
@@ -68,6 +70,14 @@ export function targetEditor(init = {}, opts = {}) {
   const target = h('input', { name: 't_target', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: init.target ?? '' });
   const groupSel = h('select', { name: 't_group' }, sortedGroups().filter((g) => !g.unassigned || g.id === init.groupId)
     .map((g) => h('option', { value: g.id, selected: g.id === init.groupId }, g.name)));
+  const multi = !!opts.multiGroup && !init.metric;
+  const groupRows = multi ? sortedGroups().filter((g) => !g.unassigned).map((g) => {
+    const box = h('input', { type: 'checkbox', name: `t_gpick_${g.id}`, 'aria-label': g.name });
+    const sets = h('input', { type: 'text', inputmode: 'numeric', name: `t_gsets_${g.id}`, placeholder: 'sets', 'aria-label': `${g.name} target sets`, autocomplete: 'off' });
+    sets.addEventListener('input', () => { box.checked = sets.value.trim() !== ''; });
+    box.addEventListener('change', () => { if (box.checked && !sets.value.trim()) sets.focus(); });
+    return { g, box, sets, el: h('label', { class: 'group-pick', dataset: { group: g.id } }, box, h('span', {}, g.name), sets) };
+  }) : null;
   const reps = h('input', { name: 't_reps', type: 'text', inputmode: 'numeric', placeholder: 'any', value: init.reps ?? '' });
   const w = h('input', { name: 't_w', type: 'text', inputmode: 'decimal', placeholder: 'any', value: init.w ?? '' });
   const actSel = h('select', { name: 't_activity' });
@@ -103,7 +113,11 @@ export function targetEditor(init = {}, opts = {}) {
   }
   function draw() {
     const parts = [];
-    if (kind === 'group') parts.push(field('Muscle group', groupSel), field('Target sets', target, 'Sets of every exercise whose primary group this is.'));
+    if (kind === 'group' && multi) {
+      parts.push(h('div', { class: 'field' }, h('span', { class: 'field-label' }, 'Muscle groups & target sets'),
+        h('div', { class: 'group-picks' }, groupRows.map((r) => r.el)),
+        h('span', { class: 'field-hint' }, 'Tick as many groups as you like, each with its own sets. Each becomes its own goal. Sets of every exercise whose primary group it is count.')));
+    } else if (kind === 'group') parts.push(field('Muscle group', groupSel), field('Target sets', target, 'Sets of every exercise whose primary group this is.'));
     else if (kind === 'exercise') {
       const exBtn = h('button', { class: 'btn picker', type: 'button', id: 't-pick-exercise', onclick: () => pickExercise((x) => { ex = x; draw(); }) },
         ex ? h('span', {}, h('strong', {}, ex.name), h('span', { class: 'muted' }, ` · ${UNITS[unitOfEx()].label} · change`)) : 'Choose exercise…');
@@ -160,7 +174,18 @@ export function targetEditor(init = {}, opts = {}) {
     if (['km', 'duration', 'calories'].includes(kind) && actSel.value && actSel.value !== 'any') t.activity = actSel.value;
     return t;
   }
-  return { el: h('div', { class: 'form' }, field('Target', kindSel), body), read };
+  /** All targets: several when muscle groups were ticked, otherwise just read(). */
+  function readAll() {
+    if (!(multi && kind === 'group')) return [read()];
+    const picked = groupRows.filter((r) => r.box.checked);
+    if (!picked.length) throw new Error('Tick at least one muscle group.');
+    return picked.map((r) => {
+      const v = num(r.sets.value);
+      if (!(Number.isInteger(v) && v > 0)) throw new Error(`${r.g.name}: target sets must be a whole number above 0.`);
+      return { metric: 'sets', groupId: r.g.id, target: v };
+    });
+  }
+  return { el: h('div', { class: 'form' }, field('Target', kindSel), body), read, readAll };
 }
 
 export const fmtDone = (t, v) => (t.metric === 'duration' ? fmtDuration(v) : fmtNum(v, METRICS[t.metric]?.dp ?? 0));

@@ -1,6 +1,6 @@
 // Offline support: cache the whole app shell, serve it cache-first.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'fittrack-v3.1';
+const VERSION = 'fittrack-v3.2';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './css/app.css',
   './js/app.js', './js/util.js', './js/db.js', './js/state.js', './js/calc.js',

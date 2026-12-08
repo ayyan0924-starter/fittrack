@@ -49,13 +49,13 @@ export function itemsEditor(initial = [], { onChange } = {}) {
 }
 
 function itemSheet(existing, onDone) {
-  const editor = targetEditor(existing || { metric: 'sets' }, { kinds: ITEM_KINDS, period: 'daily' });
+  const editor = targetEditor(existing || {}, { kinds: ITEM_KINDS, period: 'daily', multiGroup: !existing });
   const err = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form', novalidate: true }, editor.el, err,
     h('button', { class: 'btn primary', type: 'submit' }, existing ? 'Save target' : 'Add target'));
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
-    try { onDone(editor.read()); sheet.close(); } catch (e) { err.textContent = e.message; }
+    try { const all = editor.readAll(); all.forEach((t) => onDone(t)); sheet.close(); } catch (e) { err.textContent = e.message; }
   });
   const sheet = openSheet(existing ? 'Edit target' : 'Add target', form);
 }
