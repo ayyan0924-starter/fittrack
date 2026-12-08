@@ -112,7 +112,7 @@ const SHOTS = process.env.SHOTS;
   await page.setInputFiles('#import-file', { name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"foo":1}') });
   await page.waitForTimeout(200);
   await page.waitForTimeout(300);
-  check(/isn.t a FitTrack backup/.test(await page.textContent('#toast')), 'non-backup JSON is refused');
+  check(/isn.t a MyFitnessTracker backup/.test(await page.textContent('#toast')), 'non-backup JSON is refused');
 
   if (SHOTS) {
     await page.goto(url + '#/log'); await page.waitForTimeout(300);

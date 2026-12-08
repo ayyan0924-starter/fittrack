@@ -33,7 +33,7 @@ function open() {
       resolve(db);
     };
     req.onerror = () => reject(req.error);
-    req.onblocked = () => console.warn('Database upgrade waiting for another FitTrack tab to close');
+    req.onblocked = () => console.warn('Database upgrade waiting for another MyFitnessTracker tab to close');
   });
   return dbPromise;
 }
@@ -77,7 +77,7 @@ export async function exportAll() {
 /** Validate then load a backup. mode 'replace' wipes first; 'merge' upserts by id. */
 export async function importAll(backup, mode = 'replace') {
   if (!backup || backup.app !== 'fittrack' || typeof backup.data !== 'object') {
-    throw new Error('This file is not a FitTrack backup.');
+    throw new Error('This file is not a MyFitnessTracker backup.');
   }
   for (const s of STORES) {
     const rows = backup.data[s];

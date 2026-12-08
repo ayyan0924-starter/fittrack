@@ -19,7 +19,7 @@ export function render(main, ctx) {
   drawProgress();
 
   main.replaceChildren(
-    topbar('Home', h('a', { class: 'btn small primary', href: '#/log' }, '+ Log')),
+    topbar(h('span', { class: 'brand' }, h('img', { src: 'icons/icon-192.png', alt: '', width: 36, height: 36 }), h('span', {}, 'My', h('b', {}, 'Fitness'), 'Tracker')), h('a', { class: 'btn small primary', href: '#/log' }, '+ Log')),
     h('section', { class: 'stack' },
       backupReminder(),
       segmented([{ value: 'daily', label: 'Today' }, { value: 'weekly', label: 'This week' }, { value: 'monthly', label: 'This month' }],

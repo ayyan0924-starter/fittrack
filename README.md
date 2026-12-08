@@ -1,4 +1,4 @@
-# FitTrack
+# MyFitnessTracker
 
 A personal fitness tracker that runs as an installable, offline web app (PWA) on iPhone.
 No backend, no account, no tracking. Everything is stored on your phone in IndexedDB.
@@ -52,7 +52,7 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
 1. Open the URL in **Safari**. Installing must be done from Safari, not from Chrome or an in-app browser.
 2. Tap **Share** (the square with an up arrow) → **Add to Home Screen**. Check that
    **Open as Web App** is on if you see that switch, then tap **Add**.
-3. Launch FitTrack from its Home Screen icon. It opens full screen and works in airplane mode.
+3. Launch MyFitnessTracker from its Home Screen icon. It opens full screen and works in airplane mode.
 
 ## Your data
 

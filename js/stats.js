@@ -130,7 +130,7 @@ function historyCard(ctx, entries) {
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Activity history'),
       h('button', {
         class: 'btn small', type: 'button', disabled: !list.length,
-        onclick: () => saveFile(`fittrack-activities-filtered-${todayStr()}.csv`, activityCSV(list), 'text/csv'),
+        onclick: () => saveFile(`myfitnesstracker-activities-filtered-${todayStr()}.csv`, activityCSV(list), 'text/csv'),
       }, 'CSV')),
     totals);
   if (!list.length) { card.append(h('p', { class: 'muted' }, 'No activities match these filters.')); return card; }

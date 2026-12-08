@@ -1,6 +1,6 @@
 {
-  "name": "FitTrack",
-  "short_name": "FitTrack",
+  "name": "MyFitnessTracker",
+  "short_name": "MyFitnessTracker",
   "description": "Personal fitness tracker. Works offline; data stays on your device.",
   "id": "./",
   "start_url": "./#/home",

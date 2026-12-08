@@ -44,7 +44,7 @@ async function start() {
   try { await load(); }
   catch (e) {
     main().replaceChildren(h('div', { class: 'card' }, h('h2', {}, 'Storage unavailable'),
-      h('p', {}, 'FitTrack could not open on-device storage. On iPhone, make sure you are not in Private Browsing. Details: ' + e.message)));
+      h('p', {}, 'MyFitnessTracker could not open on-device storage. On iPhone, make sure you are not in Private Browsing. Details: ' + e.message)));
     return;
   }
   applyTheme();

@@ -63,7 +63,7 @@ export function render(main, ctx) {
             await db.wipeAll(); await load(); applyTheme(); toast('All data deleted'); ctx.rerender();
           },
         }, 'Delete all data')),
-      h('p', { class: 'muted small center' }, 'FitTrack · works offline · no account, no tracking')));
+      h('p', { class: 'muted small center' }, 'MyFitnessTracker · works offline · no account, no tracking')));
 }
 
 // ---------- files ----------
@@ -82,7 +82,7 @@ export async function saveFile(name, text, mime) {
 }
 
 function exportJSON() {
-  saveFile(`fittrack-backup-${todayStr()}.json`, JSON.stringify(snapshot(), null, 1), 'application/json');
+  saveFile(`myfitnesstracker-backup-${todayStr()}.json`, JSON.stringify(snapshot(), null, 1), 'application/json');
   setSetting('lastBackup', new Date().toISOString());
 }
 
@@ -102,7 +102,7 @@ export function activityCSV(entries) {
   ]);
 }
 function exportActivityCSV() {
-  saveFile(`fittrack-activities-${todayStr()}.csv`, activityCSV(state.entries), 'text/csv');
+  saveFile(`myfitnesstracker-activities-${todayStr()}.csv`, activityCSV(state.entries), 'text/csv');
 }
 export function bodyCSV() {
   const ms = state.settings.measurements;
@@ -113,13 +113,13 @@ export function bodyCSV() {
   ]);
 }
 function exportBodyCSV() {
-  saveFile(`fittrack-body-${todayStr()}.csv`, bodyCSV(), 'text/csv');
+  saveFile(`myfitnesstracker-body-${todayStr()}.csv`, bodyCSV(), 'text/csv');
 }
 
 async function importFlow(file, ctx) {
   let backup;
   try { backup = JSON.parse(await file.text()); } catch { toast('That file isn’t valid JSON'); return; }
-  if (backup?.app !== 'fittrack' || !backup.data) { toast('That file isn’t a FitTrack backup'); return; }
+  if (backup?.app !== 'fittrack' || !backup.data) { toast('That file isn’t a MyFitnessTracker backup'); return; }
   const n = (k) => (backup.data[k] || []).length;
   const when = backup.exportedAt ? new Date(backup.exportedAt).toLocaleString() : 'unknown date';
   const run = async (mode) => {
