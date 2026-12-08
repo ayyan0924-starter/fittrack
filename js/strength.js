@@ -7,16 +7,20 @@ import { normEx, tidyName, metricValue, inRange } from './calc.js';
 // ---------- weight units ----------
 // kg: weight in kg (null = bodyweight). plates: total plates selected on the stack.
 // stack: full stack, w = extra plates added on top (0 = just the stack).
+// minus: full stack, w = plates taken OFF (0 = full stack) — fewer plates off = heavier.
 // Values in different units are NEVER converted or compared.
 export const UNITS = {
   kg: { label: 'kg', field: 'Weight (kg)' },
   plates: { label: 'Plates (total in stack)', field: 'Plates' },
   stack: { label: 'Full stack + extra plates', field: 'Extra plates' },
+  minus: { label: 'Full stack − plates', field: 'Plates removed', lower: true },
 };
+export const STACK_UNITS = ['stack', 'minus'];
 export const unitOf = (e) => e?.unit || 'kg';
 
 export function fmtW(unit, w) {
   if (unit === 'stack') return w ? `Stack +${fmtNum(w, 1)}` : 'Stack';
+  if (unit === 'minus') return w ? `Stack −${fmtNum(w, 1)}` : 'Stack';
   if (w == null) return unit === 'kg' ? 'bodyweight' : '–';
   if (unit === 'plates') return `${fmtNum(w, 1)} plate${w === 1 ? '' : 's'}`;
   return `${fmtNum(w, 2)} kg`;
@@ -30,8 +34,10 @@ export function setsOf(e) {
   return Array.from({ length: n }, () => ({ reps: e.reps ?? null, w: e.weight ?? null }));
 }
 const wv = (w) => (w == null ? 0 : Number(w));
-/** Heavier wins; at equal weight more reps wins. */
-export const beats = (a, b) => wv(a.w) > wv(b.w) || (wv(a.w) === wv(b.w) && (a.reps || 0) > (b.reps || 0));
+/** How heavy a weight is within ONE unit (for "full stack − plates", fewer plates off is heavier). */
+export const heavy = (unit, w) => (unit === 'minus' ? -wv(w) : wv(w));
+/** Heavier wins; at equal weight more reps wins. Both sets must be in the same unit. */
+export const beats = (a, b, unit) => heavy(unit, a.w) > heavy(unit, b.w) || (heavy(unit, a.w) === heavy(unit, b.w) && (a.reps || 0) > (b.reps || 0));
 
 /** Compact description of an entry's sets: "3 × 8 × 60 kg" or "8 × 60 kg, 6 × 62.5 kg". */
 export function fmtSets(unit, sets) {
@@ -55,23 +61,23 @@ export function computePR(entries, exerciseId, unit, manual) {
       if (!(s.reps > 0)) continue;
       const c = { w: s.w ?? null, reps: s.reps, date: e.date, entryId: e.id, at: e.createdAt || 0 };
       if (manual && !(c.date > manual.date || (c.date === manual.date && c.at > (manual.setAt || 0)))) continue;
-      if (!best || beats(c, best)) best = c;
+      if (!best || beats(c, best, unit)) best = c;
     }
   }
-  if (manual && (!best || !beats(best, manual))) return { w: manual.w ?? null, reps: manual.reps, date: manual.date, manual: true };
+  if (manual && (!best || !beats(best, manual, unit))) return { w: manual.w ?? null, reps: manual.reps, date: manual.date, manual: true };
   return best;
 }
 
 // ---------- matching logged sets to target sets ----------
-export const meets = (s, t) => (t.reps == null || (s.reps || 0) >= t.reps) && (t.w == null || wv(s.w) >= t.w);
+export const meets = (s, t, unit) => (t.reps == null || (s.reps || 0) >= t.reps) && (t.w == null || heavy(unit, s.w) >= heavy(unit, t.w));
 
 /** Maximum matching: each target set needs its own logged set that is at or above it. */
-export function matchSets(sets, targets) {
+export function matchSets(sets, targets, unit) {
   const owner = new Array(sets.length).fill(-1);
   const matchOf = new Array(targets.length).fill(-1);
   const tryT = (ti, seen) => {
     for (let si = 0; si < sets.length; si++) {
-      if (seen[si] || !meets(sets[si], targets[ti])) continue;
+      if (seen[si] || !meets(sets[si], targets[ti], unit)) continue;
       seen[si] = true;
       if (owner[si] < 0 || tryT(owner[si], seen)) { owner[si] = ti; matchOf[ti] = si; return true; }
     }
@@ -100,7 +106,7 @@ export function evalTarget(t, entries, range, { stepsActive = 10000 } = {}) {
       const targets = targetSets(t);
       const needsW = targets.some((x) => x.w != null);
       const sets = gym.filter((e) => !needsW || unitOf(e) === (t.unit || 'kg')).flatMap(setsOf);
-      const ok = matchSets(sets, targets);
+      const ok = matchSets(sets, targets, t.unit || 'kg');
       done = ok.filter(Boolean).length; target = targets.length;
       detail = targets.map((x, i) => ({ ...x, done: ok[i] }));
     } else {

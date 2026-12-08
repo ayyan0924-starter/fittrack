@@ -81,6 +81,22 @@ const SHOTS = process.env.SHOTS;
   check(/Plates/.test(await page.textContent('.sheet #ex-info')), 'editing an old log keeps its own unit');
   await page.locator('.sheet [aria-label=Close]').click(); await page.waitForTimeout(250);
 
+  console.log('Full stack − plates (fewer plates off = heavier)');
+  await page.goto(url + '#/library'); await page.waitForSelector('#add-exercise'); await page.click('#add-exercise');
+  await page.fill('.sheet [name=ex_name]', 'Tricep pushdown');
+  check((await page.locator('.sheet [name=ex_unit] option').allTextContents()).includes('Full stack − plates'), 'unit option offered');
+  await page.selectOption('.sheet [name=ex_unit]', 'minus'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  await page.goto(url + '#/log'); await page.waitForSelector('#pick-exercise'); await page.click('.segmented button[data-value=gym]');
+  await pick('Tricep pushdown');
+  check(/Plates removed/.test(await page.textContent('#main form')), 'asks for plates removed');
+  await page.click('#main .segmented button[data-value=same]');
+  await page.fill('[name=sets]', '3'); await page.fill('[name=reps]', '12'); await page.fill('[name=weight]', '3'); await saveF();
+  check((await recent()).includes('Tricep pushdown · 3 × 12 × Stack −3'), 'logged as Stack −3');
+  await page.fill('[name=sets]', '1'); await page.fill('[name=reps]', '8'); await page.fill('[name=weight]', '4'); await saveF();
+  check(!/New PR/.test(await page.textContent('#toast')), 'more plates removed (−4) is lighter: no PR');
+  await page.fill('[name=sets]', '1'); await page.fill('[name=reps]', '6'); await page.fill('[name=weight]', ''); await saveF();
+  check((await recent()).includes('Tricep pushdown · 1 × 6 × Stack') && /New PR: Stack × 6/.test(await page.textContent('#toast')), 'blank = full stack, and it is a new PR');
+
   console.log('Calories');
   await page.click('.segmented button[data-value=run]');
   await page.fill('#main [name=distance]', '5'); await page.fill('#main [name=dm]', '30'); await page.fill('#main [name=calories]', '-3'); await saveF();

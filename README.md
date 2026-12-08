@@ -7,8 +7,9 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
 
 - **Exercise library**: exercises grouped by muscle group (Chest, Back, Shoulders, Biceps, Triceps,
   Legs, Calves, Core; groups can be renamed, reordered, added and deleted). Each exercise has one
-  primary muscle group and its own weight unit: **kg**, **plates** (total plates in the stack) or
-  **full stack + plates**. Units are never converted or mixed. Exercises with logs can't be deleted.
+  primary muscle group and its own weight unit: **kg**, **plates** (total plates in the stack),
+  **full stack + extra plates** or **full stack − plates** (plates removed; fewer removed = heavier).
+  Units are never converted or mixed. Exercises with logs can't be deleted.
 - **Log**: gym sets picked from the library, with reps and weight that can differ set by set (or
   "same for all sets"); walks/runs (km, duration, pace, optional calories); daily steps; custom
   activities. You can log for any past date. Every entry can be edited or deleted.

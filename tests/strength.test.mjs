@@ -182,4 +182,21 @@ t('day status: completed / partial / missed / planned / rest / unplanned gym', (
   assert.deepEqual([s.dayStatus('2026-12-08', today, null, E2).type, s.dayStatus('2026-12-08', today, null, E2).status], ['gym', 'completed']);
   assert.equal(s.dayStatus('2026-12-05', today, null, E2), null);
 });
+t('full stack − plates: fewer plates removed is heavier (PRs, targets)', () => {
+  assert.equal(s.fmtW('minus', 0), 'Stack'); assert.equal(s.fmtW('minus', 2), 'Stack −2');
+  const E = [{ id: 'm1', type: 'gym', date: '2026-12-01', exerciseId: 'tp', unit: 'minus', setList: [{ reps: 12, w: 3 }, { reps: 10, w: 1 }, { reps: 15, w: 3 }], createdAt: 1 },
+    { id: 'm2', type: 'gym', date: '2026-12-02', exerciseId: 'tp', unit: 'plates', setList: [{ reps: 20, w: 0 }], createdAt: 2 }];
+  const pr = s.computePR(E, 'tp', 'minus');
+  assert.deepEqual([pr.w, pr.reps], [1, 10]); // stack −1 beats stack −3, plates log ignored
+  assert.ok(s.beats({ w: 0, reps: 1 }, { w: 1, reps: 20 }, 'minus'));
+  assert.ok(!s.beats({ w: 0, reps: 1 }, { w: 1, reps: 20 }, 'plates'));
+  const manual = { w: 2, reps: 8, date: '2026-12-03', setAt: 5 };
+  assert.ok(s.computePR(E, 'tp', 'minus', manual).manual);
+  // target "plates removed ≤ 2": −1 and −0 count, −3 doesn't
+  assert.deepEqual(s.matchSets([{ reps: 10, w: 3 }, { reps: 10, w: 1 }], [{ reps: 10, w: 2 }, { reps: 10, w: 2 }], 'minus'), [true, false]);
+  const r = s.evalTarget({ metric: 'sets', exerciseId: 'tp', unit: 'minus', target: 3, reps: 10, w: 3 }, E, { start: '2026-12-01', end: '2026-12-31' });
+  assert.equal(r.done, 3);
+  const r2 = s.evalTarget({ metric: 'sets', exerciseId: 'tp', unit: 'minus', target: 3, reps: 10, w: 1 }, E, { start: '2026-12-01', end: '2026-12-31' });
+  assert.equal(r2.done, 1);
+});
 console.log(`\n${n} strength unit tests passed`);

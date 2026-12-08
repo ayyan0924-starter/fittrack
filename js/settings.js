@@ -92,7 +92,7 @@ export function activityCSV(entries) {
     { label: 'activity', get: (e) => activityName(e, state.types) },
     { label: 'exercise', get: (e) => (e.type === 'gym' ? exerciseName(e) : '') },
     { label: 'muscle_group', get: (e) => (e.type === 'gym' ? groupName(e.groupId) : '') },
-    { label: 'unit', get: (e) => (e.type === 'gym' ? { kg: 'kg', plates: 'plates', stack: 'full stack + plates' }[e.unit || 'kg'] : '') },
+    { label: 'unit', get: (e) => (e.type === 'gym' ? { kg: 'kg', plates: 'plates', stack: 'full stack + plates', minus: 'full stack - plates' }[e.unit || 'kg'] : '') },
     { label: 'sets', get: (e) => (e.type === 'gym' ? setsOf(e).length : '') },
     { label: 'set_detail', get: (e) => (e.type === 'gym' ? setsOf(e).map((s) => `${s.reps}x${s.w ?? (e.unit === 'kg' || !e.unit ? 'BW' : 0)}`).join(' ') : '') },
     { label: 'distance_km', key: 'distance' },

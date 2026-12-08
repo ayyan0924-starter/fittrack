@@ -90,7 +90,7 @@ export function targetEditor(init = {}, opts = {}) {
   function setRows() {
     const unit = unitOfEx();
     return h('div', { class: 'stack tight' },
-      h('div', { class: 'set-row head', 'aria-hidden': 'true' }, h('span', {}, '#'), h('span', {}, 'Reps ≥'), h('span'), h('span', {}, UNITS[unit].field + ' ≥'), h('span')),
+      h('div', { class: 'set-row head', 'aria-hidden': 'true' }, h('span', {}, '#'), h('span', {}, 'Reps ≥'), h('span'), h('span', {}, UNITS[unit].field + (UNITS[unit].lower ? ' ≤' : ' ≥')), h('span')),
       ...rows.map((r, i) => {
         const ri = h('input', { type: 'text', inputmode: 'numeric', name: `t_reps_${i}`, value: r.reps ?? '', placeholder: 'any', 'aria-label': `Target set ${i + 1} reps` });
         const wi = h('input', { type: 'text', inputmode: 'decimal', name: `t_w_${i}`, value: r.w ?? '', placeholder: 'any', 'aria-label': `Target set ${i + 1} weight` });
@@ -112,9 +112,11 @@ export function targetEditor(init = {}, opts = {}) {
       if (perSet) parts.push(setRows());
       else {
         w.placeholder = 'any';
-        parts.push(h('div', { class: 'row3' }, field('Sets', target), field('Reps ≥', reps), field(UNITS[unitOfEx()].field + ' ≥', w)));
+        parts.push(h('div', { class: 'row3' }, field('Sets', target), field('Reps ≥', reps), field(UNITS[unitOfEx()].field + (UNITS[unitOfEx()].lower ? ' ≤' : ' ≥'), w)));
       }
-      parts.push(h('p', { class: 'muted small' }, 'A logged set counts when its reps and weight are at or above the target. Leave reps or weight blank for “any”.'));
+      parts.push(h('p', { class: 'muted small' }, UNITS[unitOfEx()].lower
+        ? 'A logged set counts when its reps are at or above the target and it had the same or fewer plates removed. Leave blank for “any”.'
+        : 'A logged set counts when its reps and weight are at or above the target. Leave reps or weight blank for “any”.'));
     } else if (kind === 'allsets') parts.push(field('Target sets', target));
     else {
       const labels = { km: 'Target distance (km)', duration: 'Target duration (minutes)', steps: 'Target steps', calories: 'Target calories (kcal)', gymDays: 'Target gym days', activeDays: 'Target active days' };

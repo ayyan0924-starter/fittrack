@@ -103,7 +103,7 @@ export function exerciseSheet(ctx, existing, preset = {}, onCreated) {
   const unit = h('select', { name: 'ex_unit' }, Object.entries(UNITS).map(([k, u]) => h('option', { value: k, selected: k === x.unit }, u.label)));
   const err = h('p', { class: 'form-error', role: 'alert' });
   const body = [field('Name', name), field('Primary muscle group', group, 'Its sets count toward this group’s goals.'),
-    field('Weight unit', unit, 'kg, plates selected on the stack, or the full stack plus extra plates. Units are never converted.')];
+    field('Weight unit', unit, 'kg, plates selected on the stack, the full stack plus extra plates, or the full stack minus plates removed. Units are never converted.')];
   if (existing) body.push(prSection(ctx, existing));
   body.push(err, h('div', { class: 'btn-row' },
     h('button', { class: 'btn primary', type: 'submit' }, existing ? 'Save' : 'Add exercise'),
@@ -158,7 +158,7 @@ function prSection(ctx, x) {
 
 function editPR(x, after) {
   const cur = prFor(x.id, x.unit);
-  const w = h('input', { name: 'pr_w', type: 'text', inputmode: 'decimal', value: cur?.w ?? '', placeholder: x.unit === 'stack' ? '0 = just the stack' : '' });
+  const w = h('input', { name: 'pr_w', type: 'text', inputmode: 'decimal', value: cur?.w ?? '', placeholder: x.unit === 'stack' ? '0 = just the stack' : x.unit === 'minus' ? '0 = full stack' : '' });
   const reps = h('input', { name: 'pr_reps', type: 'text', inputmode: 'numeric', value: cur?.reps ?? '' });
   const err = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form', novalidate: true },

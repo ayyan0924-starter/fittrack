@@ -67,7 +67,7 @@ export function gymForm(entry, { onSaved, onDeleted, date } = {}) {
     mode = v; drawSets();
   });
 
-  function wPlaceholder() { return { kg: 'blank = bodyweight', plates: 'plates', stack: '0 = stack' }[unitNow()]; }
+  function wPlaceholder() { return { kg: 'blank = bodyweight', plates: 'plates', stack: '0 = stack', minus: '0 = full stack' }[unitNow()]; }
   function onExerciseChange(fromPicker) {
     exBtn.replaceChildren(ex ? h('span', {}, h('strong', {}, ex.name), h('span', { class: 'muted' }, ' · change')) : 'Choose exercise…');
     if (!ex) { exInfo.textContent = 'Pick from your exercise library, or add a new one.'; drawSets(); return; }
@@ -148,7 +148,7 @@ export function gymForm(entry, { onSaved, onDeleted, date } = {}) {
       const label = mode === 'each' ? `Set ${i + 1}: ` : '';
       if (!(Number.isInteger(s.reps) && s.reps > 0)) { err.textContent = label + 'reps must be a whole number above 0.'; return; }
       if (s.w != null && s.w < 0) { err.textContent = label + 'weight can’t be negative.'; return; }
-      if (unit === 'stack' && s.w == null) s.w = 0;
+      if ((unit === 'stack' || unit === 'minus') && s.w == null) s.w = 0;
       if (unit === 'plates' && s.w == null) { err.textContent = label + 'enter the number of plates.'; return; }
     }
     const before = prFor(ex.id, unit);
@@ -161,7 +161,7 @@ export function gymForm(entry, { onSaved, onDeleted, date } = {}) {
     const saved = await save('entries', rec);
     sessionStorage.setItem('lastExercise', ex.id);
     const after = prFor(ex.id, unit);
-    if (before && after && after.entryId === saved.id && beats(after, before)) toast(`🏆 New PR: ${fmtPR(unit, after)}`, 3500);
+    if (before && after && after.entryId === saved.id && beats(after, before, unit)) toast(`🏆 New PR: ${fmtPR(unit, after)}`, 3500);
     else toast(entry ? 'Updated' : 'Saved ✓');
     if (!entry) { uniform.sets.value = ''; uniform.reps.value = ''; uniform.w.value = ''; rows = []; notes.value = ''; onExerciseChange(false); }
     onSaved && onSaved(saved);

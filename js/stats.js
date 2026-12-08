@@ -94,11 +94,11 @@ function chartCards(entries, r) {
 
   if (f.exercise) {
     const x = exerciseById(f.exercise), unit = x.unit;
-    const label = { kg: 'kg', plates: 'plates', stack: 'extra plates on full stack' }[unit];
+    const label = { kg: 'kg', plates: 'plates', stack: 'extra plates on full stack', minus: 'plates removed from full stack; lower is heavier' }[unit];
     const best = new Map();
     for (const e of entries) {
       if ((e.unit || 'kg') !== unit) continue; // never mix units
-      for (const s of setsOf(e)) if (s.w != null) best.set(e.date, Math.max(best.get(e.date) ?? -Infinity, s.w));
+      for (const s of setsOf(e)) if (s.w != null) best.set(e.date, unit === 'minus' ? Math.min(best.get(e.date) ?? Infinity, s.w) : Math.max(best.get(e.date) ?? -Infinity, s.w));
     }
     const other = entries.some((e) => (e.unit || 'kg') !== unit);
     out.push(chartCard('chart-top', `${x.name}: top weight (${label})`, h('div', {}, lineChart({
