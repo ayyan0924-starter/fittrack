@@ -5,13 +5,14 @@ import { h, todayStr, fmtDate, toast, openSheet, uid, addDays, startOfWeek, fiel
 import { state, save, remove, setSetting } from './state.js';
 import { DAY_TYPES, typeFamily, typeLabel, planFor, scheduleOn, currentSchedule, weekdayIndex } from './strength.js';
 import { targetEditor, targetTitle, targetSpec } from './targets.js';
+import { normEx } from './calc.js';
 
 export const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const ITEM_KINDS = ['group', 'exercise', 'allsets', 'km', 'duration', 'steps', 'calories'];
 const clone = (x) => JSON.parse(JSON.stringify(x ?? null));
 
 export const customTypes = () => state.settings.dayTypes || [];
-export const label = (type) => typeLabel(type, customTypes());
+export const label = (type) => typeLabel(type, customTypes(), state.groups);
 
 /** Coloured day-type badge: always colour AND text. */
 export function typeBadge(type, extra = '') {
@@ -21,13 +22,24 @@ export function typeBadge(type, extra = '') {
 const itemsSummary = (items) => (items?.length ? items.map((t) => `${targetTitle(t)} ${targetSpec(t)}`).join(' · ') : '');
 
 /** Type choices for selects. */
-function typeOptions(current, { allowNone = true } = {}) {
-  const opts = DAY_TYPES.filter((d) => d.key !== 'rest').map((d) => [d.key, d.label]);
-  if (current === 'gym') opts.push(['gym', 'Gym']); // keep older "Other gym" plans selectable as they are
-  for (const c of customTypes()) if (!c.deleted || 'custom:' + c.id === current) opts.push(['custom:' + c.id, c.name]);
-  opts.push(['rest', 'Rest']);
-  if (allowNone) opts.unshift(['', 'No plan']);
-  return opts.map(([v, l]) => h('option', { value: v, selected: v === (current || '') }, l));
+/** Muscle groups offered as day types (Legs already has its own type). */
+export const groupDayTypes = () => [...state.groups].filter((g) => !g.unassigned && normEx(g.name) !== 'legs')
+  .sort((a, b) => (a.order ?? 0) - (b.order ?? 0)).map((g) => ['group:' + g.id, g.name]);
+function typeOptions(current, { allowNone = true, noneLabel = 'No plan', rest = true } = {}) {
+  const opt = ([v, l]) => h('option', { value: v, selected: v === (current || '') }, l);
+  const splits = DAY_TYPES.filter((d) => !['rest', 'cardio'].includes(d.key)).map((d) => [d.key, d.label]);
+  const groups = groupDayTypes();
+  if (current?.startsWith('group:') && !groups.some(([v]) => v === current)) groups.push([current, label(current)]);
+  const other = [['cardio', 'Cardio']];
+  if (current === 'gym') other.push(['gym', 'Gym']); // keep older "Other gym" plans selectable as they are
+  for (const c of customTypes()) if (!c.deleted || 'custom:' + c.id === current) other.push(['custom:' + c.id, c.name]);
+  if (rest) other.push(['rest', 'Rest']);
+  return [
+    allowNone ? opt(['', noneLabel]) : null,
+    h('optgroup', { label: 'Split' }, splits.map(opt)),
+    groups.length ? h('optgroup', { label: 'Muscle group' }, groups.map(opt)) : null,
+    h('optgroup', { label: 'Other' }, other.map(opt)),
+  ].filter(Boolean);
 }
 
 // ---------- shared: editable list of targets ----------
@@ -236,7 +248,7 @@ function dayTypesSheet(ctx) {
   const draw = () => {
     const list = customTypes().filter((c) => !c.deleted);
     body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Upper, Lower, Cardio and Rest. Your own day types share one colour and show their name.'),
+      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Upper, Lower, each muscle group (Chest, Back, …), Cardio and Rest. Muscle-group and your own day types share one colour and show their name.'),
       ...list.map((c) => {
         const inp = h('input', { type: 'text', name: 'dt_name', value: c.name, 'aria-label': 'Day type name', maxlength: 24 });
         inp.addEventListener('change', async () => {
@@ -263,7 +275,7 @@ function dayTypesSheet(ctx) {
     ev.preventDefault();
     const name = addInp.value.trim();
     if (!name) return;
-    const taken = ['Gym', ...DAY_TYPES.map((d) => d.label), ...customTypes().filter((c) => !c.deleted).map((c) => c.name)];
+    const taken = ['Gym', ...state.groups.map((g) => g.name), ...DAY_TYPES.map((d) => d.label), ...customTypes().filter((c) => !c.deleted).map((c) => c.name)];
     if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) { alert('That day type already exists.'); return; }
     await setSetting('dayTypes', [...customTypes(), { id: uid(), name }]); addInp.value = ''; draw(); ctx.rerender();
   });
@@ -289,7 +301,7 @@ export function templatesView(ctx) {
 
 export function templateSheet(ctx, existing) {
   const name = h('input', { type: 'text', name: 'tpl_name', value: existing?.name || '', maxlength: 40, placeholder: 'e.g. Push A' });
-  const typeSel = h('select', { name: 'tpl_type' }, typeOptions(existing?.type || '').map((o) => { if (o.value === '') o.textContent = 'Any (keep the day’s type)'; return o; }).filter((o) => o.value !== 'rest'));
+  const typeSel = h('select', { name: 'tpl_type' }, typeOptions(existing?.type || '', { noneLabel: 'Any (keep the day’s type)', rest: false }));
   const ed = itemsEditor(existing?.items || []);
   const err = h('p', { class: 'form-error', role: 'alert' });
   const form = h('form', { class: 'form', novalidate: true }, field('Name', name), field('Day type', typeSel),

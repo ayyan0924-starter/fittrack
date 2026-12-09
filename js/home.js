@@ -155,7 +155,7 @@ function calendarCard(ctx, today) {
       'aria-label': `${fmtDate(d, { weekday: true })}: ${lbl ? lbl + ', ' : ''}${statusTxt}`,
     },
     h('span', { class: 'cal-num' }, String(parseDate(d).getDate())),
-    h('span', { class: 'cal-type', 'aria-hidden': 'true' }, lbl),
+    h('span', { class: 'cal-type' + (lbl.length > 7 ? ' long' : ''), 'aria-hidden': 'true' }, lbl),
     h('span', { class: 'cal-sym', 'aria-hidden': 'true' }, st && st.status !== 'planned' && st.status !== 'rest' ? (st.planned ? STATUS[st.status].sym : '✓') : isActive ? '•' : '')));
   }
   const legend = h('div', { class: 'cal-legend', 'aria-hidden': 'true' },

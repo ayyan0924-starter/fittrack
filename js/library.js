@@ -196,6 +196,7 @@ function groupsSheet(ctx) {
       const input = h('input', { type: 'text', value: g.name, 'aria-label': 'Group name', name: 'group_name' });
       input.addEventListener('change', async () => {
         const n = tidyName(input.value);
+        if (normEx(n) === 'calves') { toast('Calves are part of Legs'); input.value = g.name; return; }
         if (!n || state.groups.some((o) => o.id !== g.id && normEx(o.name) === normEx(n))) { toast(n ? 'That group already exists' : 'Enter a name'); input.value = g.name; return; }
         await save('groups', { ...state.groups.find((o) => o.id === g.id), name: n }); toast('Renamed'); draw(); ctx.rerender();
       });
@@ -221,6 +222,7 @@ function groupsSheet(ctx) {
     ev.preventDefault();
     const n = tidyName(name.value);
     if (!n) { err.textContent = 'Enter a name.'; return; }
+    if (normEx(n) === 'calves') { err.textContent = 'Calves are part of Legs — add calf exercises to Legs.'; return; }
     if (state.groups.some((g) => normEx(g.name) === normEx(n))) { err.textContent = 'That group already exists.'; return; }
     err.textContent = '';
     await save('groups', { name: n, order: state.groups.filter((g) => !g.unassigned).length });

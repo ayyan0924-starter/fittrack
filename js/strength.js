@@ -144,9 +144,10 @@ export const DAY_TYPES = [
 ];
 /** Colour family for a type: custom types (and older "Other gym" plans) share the "gym" colour. */
 export const typeFamily = (type) => (['push', 'pull', 'legs', 'upper', 'lower', 'cardio', 'rest'].includes(type) ? type : 'gym');
-export function typeLabel(type, customTypes = []) {
+export function typeLabel(type, customTypes = [], groups = []) {
   if (!type) return '';
   if (type.startsWith('custom:')) return customTypes.find((c) => 'custom:' + c.id === type)?.name || 'Gym';
+  if (type.startsWith('group:')) return groups.find((g) => 'group:' + g.id === type)?.name || 'Gym';
   if (type === 'gym') return 'Gym'; // older plans made with "Other gym", and unplanned gym days
   return DAY_TYPES.find((d) => d.key === type)?.label || type;
 }
@@ -181,7 +182,8 @@ export function currentSchedule(plans, today) {
 export function dayStatus(date, today, plan, entries, opts = {}) {
   const hasGym = entries.some((e) => e.type === 'gym' && e.date === date);
   const hasCardio = entries.some((e) => e.date === date && e.type !== 'gym' && e.type !== 'steps');
-  const didIt = plan?.type === 'cardio' ? hasCardio : hasGym;
+  const gid = plan?.type?.startsWith('group:') ? plan.type.slice(6) : null;
+  const didIt = plan?.type === 'cardio' ? hasCardio : gid ? entries.some((e) => e.type === 'gym' && e.date === date && e.groupId === gid) : hasGym;
   if (!plan) return hasGym ? { type: 'gym', status: 'completed', items: [], planned: false } : null;
   if (plan.type === 'rest') return { type: 'rest', status: 'rest', items: [], planned: true };
   const range = { start: date, end: date };
@@ -196,7 +198,7 @@ export function dayStatus(date, today, plan, entries, opts = {}) {
 }
 
 // ---------- v2 -> v3 data upgrade ----------
-export const DEFAULT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Calves', 'Core'];
+export const DEFAULT_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Legs', 'Core']; // calves are part of Legs
 
 /**
  * Upgrade data in place-safe way. Idempotent: running it on already-upgraded data changes nothing.
@@ -267,8 +269,6 @@ export function migrate(data, { uid }) {
  * Returns {needed, put: {store: [records]}, del: {store: [ids]}, data}.
  */
 export function dedupeLibrary(data) {
-  const put = { groups: [], exercises: [], entries: [], goals: [], plans: [], templates: [], prs: [] };
-  const del = { groups: [], exercises: [], prs: [] };
   const entries = data.entries || [], goals = data.goals || [], plans = data.plans || [], templates = data.templates || [];
   const items = () => [...goals, ...plans.flatMap((p) => (p.kind === 'schedule' ? Object.values(p.days || {}).flatMap((d) => d?.items || []) : p.items || [])), ...templates.flatMap((t) => t.items || [])];
   const pick = (list, uses) => {
@@ -288,6 +288,30 @@ export function dedupeLibrary(data) {
   const gMap = pick(data.groups || [], gUses);
   const xUses = (id) => entries.filter((e) => e.exerciseId === id).length * 1000 + its.filter((t) => t.exerciseId === id).length + (data.prs || []).filter((p) => p.exerciseId === id).length;
   const xMap = pick(data.exercises || [], xUses);
+  return remapLibrary(data, gMap, xMap);
+}
+
+/** Calves become part of Legs: calf exercises, logs, goals, plans and templates move to Legs. */
+export function mergeCalvesIntoLegs(data) {
+  const live = (data.groups || []).filter((g) => !g.unassigned);
+  const calves = live.filter((g) => normEx(g.name) === 'calves');
+  const legs = live.find((g) => normEx(g.name) === 'legs');
+  if (!calves.length) return remapLibrary(data, new Map(), new Map());
+  if (!legs) { // no Legs group: rename Calves instead
+    const [first, ...rest] = calves;
+    const r = remapLibrary(data, new Map(rest.map((g) => [g.id, first.id])), new Map());
+    const renamed = { ...first, name: 'Legs' };
+    r.put.groups.push(renamed); r.data.groups = r.data.groups.map((g) => (g.id === first.id ? renamed : g)); r.needed = true;
+    return r;
+  }
+  return remapLibrary(data, new Map(calves.map((g) => [g.id, legs.id])), new Map());
+}
+
+/** Point every reference at the kept group / exercise and drop the merged ones. Same-group set targets in one list are added together. */
+export function remapLibrary(data, gMap, xMap) {
+  const put = { groups: [], exercises: [], entries: [], goals: [], plans: [], templates: [], prs: [] };
+  const del = { groups: [], exercises: [], prs: [] };
+  const entries = data.entries || [], goals = data.goals || [], plans = data.plans || [], templates = data.templates || [];
   if (!gMap.size && !xMap.size) return { needed: false, put, del, data };
 
   const fix = (o) => {
@@ -296,22 +320,34 @@ export function dedupeLibrary(data) {
     if (o.exerciseId && xMap.has(o.exerciseId)) n = { ...n, exerciseId: xMap.get(o.exerciseId) };
     return n;
   };
-  const fixItems = (arr) => { let ch = false; const out = (arr || []).map((t) => { const n = fix(t); if (n !== t) ch = true; return n; }); return [out, ch]; };
+  const fixItems = (arr) => {
+    let ch = false; const out = [];
+    for (const t of arr || []) {
+      const n = fix(t); if (n !== t) ch = true;
+      const twin = n !== t && n.metric === 'sets' && !n.exerciseId && out.find((o) => o.metric === 'sets' && !o.exerciseId && o.groupId === n.groupId);
+      if (twin) { out[out.indexOf(twin)] = { ...twin, target: (Number(twin.target) || 0) + (Number(n.target) || 0) }; continue; }
+      out.push(n);
+    }
+    return [out, ch];
+  };
 
   const groups = (data.groups || []).filter((g) => { if (gMap.has(g.id)) { del.groups.push(g.id); return false; } return true; });
   const exercises = (data.exercises || []).filter((x) => { if (xMap.has(x.id)) { del.exercises.push(x.id); return false; } return true; })
     .map((x) => { const n = fix(x); if (n !== x) put.exercises.push(n); return n; });
   const outEntries = entries.map((e) => { const n = fix(e); if (n !== e) put.entries.push(n); return n; });
   const outGoals = goals.map((g) => { const n = fix(g); if (n !== g) put.goals.push(n); return n; });
+  // A plan/template whose day type is a merged muscle group follows it too.
+  const fixType = (t) => (typeof t === 'string' && t.startsWith('group:') && gMap.has(t.slice(6)) ? 'group:' + gMap.get(t.slice(6)) : t);
+  const fixDay = (d) => { const [it, c] = fixItems(d.items); const ty = fixType(d.type); return c || ty !== d.type ? { ...d, items: it, type: ty } : d; };
   const outPlans = plans.map((p) => {
     if (p.kind === 'schedule') {
       let ch = false; const days = {};
-      for (const [k, d] of Object.entries(p.days || {})) { if (!d) { days[k] = d; continue; } const [it, c] = fixItems(d.items); ch ||= c; days[k] = c ? { ...d, items: it } : d; }
+      for (const [k, d] of Object.entries(p.days || {})) { if (!d) { days[k] = d; continue; } days[k] = fixDay(d); ch ||= days[k] !== d; }
       if (!ch) return p; const n = { ...p, days }; put.plans.push(n); return n;
     }
-    const [it, c] = fixItems(p.items); if (!c) return p; const n = { ...p, items: it }; put.plans.push(n); return n;
+    const n = fixDay(p); if (n !== p) put.plans.push(n); return n;
   });
-  const outTemplates = templates.map((t) => { const [it, c] = fixItems(t.items); if (!c) return t; const n = { ...t, items: it }; put.templates.push(n); return n; });
+  const outTemplates = templates.map((t) => { const n = fixDay(t); if (n !== t) put.templates.push(n); return n; });
   // PRs are keyed "exerciseId:unit"; when two collide keep the one set most recently.
   const prBy = new Map();
   for (const p of data.prs || []) {

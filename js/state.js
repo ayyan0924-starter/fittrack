@@ -2,7 +2,7 @@
 import * as db from './db.js';
 import { uid } from './util.js';
 import { normEx } from './calc.js';
-import { migrate, dedupeLibrary } from './strength.js';
+import { migrate, dedupeLibrary, mergeCalvesIntoLegs } from './strength.js';
 
 export const DEFAULT_MEASUREMENTS = [
   { key: 'chest', label: 'Chest' },
@@ -33,6 +33,17 @@ export async function load() {
   state.repaired = null;
   await upgradeIfNeeded();
   await repairDuplicates();
+  await foldCalves();
+}
+
+/** Calves are trained as part of Legs: fold any Calves group (e.g. from an older backup) into Legs. */
+async function foldCalves() {
+  const m = mergeCalvesIntoLegs(state);
+  if (!m.needed) return;
+  await db.saveSnapshot('Before moving Calves into Legs', backupData());
+  await db.putMany(m.put);
+  for (const [store, ids] of Object.entries(m.del)) for (const id of ids) await db.del(store, id);
+  for (const k of ['groups', 'exercises', 'entries', 'goals', 'plans', 'templates', 'prs']) state[k] = m.data[k];
 }
 
 /**

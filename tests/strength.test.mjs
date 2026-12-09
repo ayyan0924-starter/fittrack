@@ -53,7 +53,7 @@ t('migration is idempotent and does not touch the input', () => {
 });
 t('migration of brand-new install only creates groups (no Unassigned)', () => {
   const fresh = s.migrate({ entries: [], goals: [] }, { uid });
-  assert.equal(fresh.groups.length, 8); assert.ok(!fresh.groups.some((g) => g.unassigned));
+  assert.equal(fresh.groups.length, 7); assert.ok(!fresh.groups.some((g) => g.name === 'Calves')); assert.ok(!fresh.groups.some((g) => g.unassigned));
 });
 
 // ---------- units & formatting ----------
@@ -231,5 +231,34 @@ t('duplicate groups/exercises (merge into fresh install) are combined; history r
   assert.deepEqual(d.del, { groups: ['gB', 'gC'], exercises: ['x2'], prs: ['x2:kg'] });
   assert.ok(!s.dedupeLibrary(d.data).needed, 'idempotent');
   assert.ok(!s.dedupeLibrary({ groups: [{ id: 'a', name: 'Chest' }], exercises: [] }).needed);
+});
+t('Calves fold into Legs: exercises, logs, goals, plans, templates; set targets added together', () => {
+  const data = {
+    groups: [{ id: 'legs', name: 'Legs' }, { id: 'calf', name: 'Calves' }, { id: 'chest', name: 'Chest' }],
+    exercises: [{ id: 'cr', name: 'Calf Raise', groupId: 'calf' }],
+    entries: [{ id: 'e', type: 'gym', date: '2026-12-01', exerciseId: 'cr', groupId: 'calf', setList: [{}] }],
+    goals: [{ id: 'g', metric: 'sets', groupId: 'calf', target: 4 }],
+    plans: [{ id: 'p', kind: 'day', date: '2026-12-01', type: 'group:calf', items: [{ metric: 'sets', groupId: 'legs', target: 8 }, { metric: 'sets', groupId: 'calf', target: 4 }] },
+      { id: 's', kind: 'schedule', from: '2026-01-01', days: { 3: { type: 'legs', items: [{ metric: 'sets', groupId: 'calf', target: 3 }] } } }],
+    templates: [{ id: 't', name: 'Legs', items: [{ metric: 'sets', groupId: 'calf', target: 5 }, { metric: 'sets', groupId: 'chest', target: 2 }] }],
+    prs: [],
+  };
+  const m = s.mergeCalvesIntoLegs(data);
+  assert.ok(m.needed); assert.deepEqual(m.del.groups, ['calf']);
+  assert.deepEqual(m.data.groups.map((g) => g.name), ['Legs', 'Chest']);
+  assert.equal(m.data.exercises[0].groupId, 'legs'); assert.equal(m.data.entries[0].groupId, 'legs'); assert.equal(m.data.goals[0].groupId, 'legs');
+  assert.deepEqual(m.data.plans[0].items, [{ metric: 'sets', groupId: 'legs', target: 12 }]);
+  assert.equal(m.data.plans[0].type, 'group:legs');
+  assert.equal(m.data.plans[1].days[3].items[0].groupId, 'legs');
+  assert.equal(m.data.templates[0].items.length, 2);
+  assert.ok(!s.mergeCalvesIntoLegs(m.data).needed, 'idempotent');
+  const solo = s.mergeCalvesIntoLegs({ groups: [{ id: 'calf', name: 'Calves' }], exercises: [], entries: [], goals: [], plans: [], templates: [], prs: [] });
+  assert.deepEqual(solo.data.groups.map((g) => [g.id, g.name]), [['calf', 'Legs']]);
+});
+t('muscle-group day types: label and completion', () => {
+  assert.equal(s.typeLabel('group:c', [], [{ id: 'c', name: 'Chest' }]), 'Chest'); assert.equal(s.typeFamily('group:c'), 'gym');
+  const E = [{ type: 'gym', date: '2026-12-05', groupId: 'c', setList: [{}] }, { type: 'gym', date: '2026-12-04', groupId: 'b', setList: [{}] }];
+  assert.equal(s.dayStatus('2026-12-05', '2026-12-08', { type: 'group:c', items: [] }, E).status, 'completed');
+  assert.equal(s.dayStatus('2026-12-04', '2026-12-08', { type: 'group:c', items: [] }, E).status, 'missed'); // back work isn't a chest day
 });
 console.log(`\n${n} strength unit tests passed`);
