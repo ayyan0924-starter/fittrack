@@ -20,7 +20,7 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   calories, steps, gym days or active days. A set counts when its reps and weight are at or above
   the target. Sets count toward both the exercise and its muscle group. Changing or deleting a
   goal applies from today; past days keep the goal they had.
-- **Week plan**: give each weekday Push, Pull, Legs, Upper, Lower, Other gym, your own day types or Rest, with
+- **Week plan**: give each weekday Push, Pull, Legs, Upper, Lower, Cardio, your own day types or Rest, with
   planned muscle groups, exercises or cardio. Change a single date without touching the schedule.
 - **Templates**: create, edit, duplicate and delete workout templates; apply one to any date
   (replace or add) or load it into a weekday. Editing a template never changes past days.
@@ -28,7 +28,7 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   with planned (outline), completed (✓ filled), partly done (◐ half-filled) and missed (✕ dashed).
   Tap any date to see its plan, its goals as they were that day (target · done · remaining) and its log.
 - **Body**: current and goal weight; measurements in cm with dated history.
-- **Home**: today's plan, today / this week / this month progress, streaks, calendar.
+- **Home**: today's plan; a progress dashboard for today / this week / this month split into Gym (sets per muscle group), Cardio (km and time per activity) and Steps, with active days and a comparison to the same point last period; goal rings; streaks; calendar.
 - **Stats**: charts for weight, measurements, distance, sets, steps and top weight per exercise
   (in that exercise's unit only), with filters and history tables.
 - **Settings**: light/dark/system theme, JSON backup and restore (all data, including the library,

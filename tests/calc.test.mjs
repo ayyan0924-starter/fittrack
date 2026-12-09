@@ -114,4 +114,22 @@ t('sets goal for one exercise (daily / weekly / monthly)', () => {
   // an exercise field on a non-sets goal is ignored
   assert.equal(c.goalProgress({ period: 'weekly', metric: 'gymDays', target: 3, exercise: 'Squat' }, G, '2026-12-09').done, 2);
 });
+t('periodSummary groups by category and previousRange matches elapsed days', () => {
+  const E = [
+    { type: 'gym', date: '2026-12-07', exerciseId: 'x1', groupId: 'chest', setList: [{}, {}, {}] },
+    { type: 'gym', date: '2026-12-08', exerciseId: 'x2', groupId: 'back', sets: 4 },
+    { type: 'walk', date: '2026-12-08', distance: 3, duration: 40, calories: 150 },
+    { type: 'run', date: '2026-12-09', distance: 5, duration: 30, calories: 350 },
+    { type: 'steps', date: '2026-12-09', steps: 12000 },
+    { type: 'steps', date: '2026-12-08', steps: 4000 },
+    { type: 'gym', date: '2026-12-01', exerciseId: 'x1', groupId: 'chest', sets: 9 }, // last week
+  ];
+  const s = c.periodSummary(E, { start: '2026-12-07', end: '2026-12-13' }, { stepsActive: 10000 });
+  assert.equal(s.gym.sets, 7); assert.equal(s.gym.days.size, 2); assert.equal(s.gym.byGroup.get('chest'), 3);
+  assert.equal(s.cardio.km, 8); assert.equal(s.cardio.sessions, 2); assert.equal(s.cardio.byActivity.size, 2);
+  assert.deepEqual([s.steps.total, s.steps.days, s.steps.hit], [16000, 2, 1]);
+  assert.deepEqual(c.previousRange('weekly', { start: '2026-12-07', end: '2026-12-13' }, '2026-12-09'), { start: '2026-11-30', end: '2026-12-02' });
+  assert.deepEqual(c.previousRange('daily', { start: '2026-12-09', end: '2026-12-09' }, '2026-12-09'), { start: '2026-12-08', end: '2026-12-08' });
+  assert.deepEqual(c.previousRange('monthly', { start: '2026-12-01', end: '2026-12-31' }, '2026-12-09'), { start: '2026-11-01', end: '2026-11-09' });
+});
 console.log(`\n${n} unit tests passed`);

@@ -168,6 +168,9 @@ t('plan: schedule version in force on each date; single-date plan wins', () => {
   assert.equal(s.planFor('2026-10-05', plans), null); // before any schedule
   assert.equal(s.typeLabel('custom:c1', [{ id: 'c1', name: 'Upper' }]), 'Upper');
   assert.equal(s.typeFamily('custom:c1'), 'gym');
+  assert.equal(s.typeFamily('cardio'), 'cardio'); assert.equal(s.typeLabel('cardio'), 'Cardio');
+  assert.equal(s.typeLabel('gym'), 'Gym'); // older "Other gym" plans still read sensibly
+  assert.ok(!s.DAY_TYPES.some((d) => d.key === 'gym'), 'Other gym replaced by Cardio');
 });
 t('day status: completed / partial / missed / planned / rest / unplanned gym', () => {
   const today = '2026-12-08';
@@ -178,6 +181,9 @@ t('day status: completed / partial / missed / planned / rest / unplanned gym', (
   assert.equal(s.dayStatus('2026-12-08', today, P([{ metric: 'sets', groupId: 'chest', target: 6 }]), E2).status, 'planned');
   assert.equal(s.dayStatus('2026-12-20', today, P([]), E2).status, 'planned');
   assert.equal(s.dayStatus('2026-12-06', today, P([], 'rest'), E2).status, 'rest');
+  const W = [{ type: 'walk', date: '2026-12-05', distance: 2 }, { type: 'gym', date: '2026-12-04', setList: [{}] }];
+  assert.equal(s.dayStatus('2026-12-05', today, P([], 'cardio'), W).status, 'completed'); // a walk completes a cardio day
+  assert.equal(s.dayStatus('2026-12-04', today, P([], 'cardio'), W).status, 'missed'); // gym alone does not
   assert.equal(s.dayStatus('2026-12-05', today, P([]), E2).status, 'missed');
   assert.deepEqual([s.dayStatus('2026-12-08', today, null, E2).type, s.dayStatus('2026-12-08', today, null, E2).status], ['gym', 'completed']);
   assert.equal(s.dayStatus('2026-12-05', today, null, E2), null);

@@ -140,13 +140,14 @@ export function deleteGoalPlan(old, today) {
 export const DAY_TYPES = [
   { key: 'push', label: 'Push' }, { key: 'pull', label: 'Pull' }, { key: 'legs', label: 'Legs' },
   { key: 'upper', label: 'Upper' }, { key: 'lower', label: 'Lower' },
-  { key: 'gym', label: 'Other gym' }, { key: 'rest', label: 'Rest' },
+  { key: 'cardio', label: 'Cardio' }, { key: 'rest', label: 'Rest' },
 ];
-/** Colour family for a type: custom types share the "other gym" colour. */
-export const typeFamily = (type) => (['push', 'pull', 'legs', 'upper', 'lower', 'rest'].includes(type) ? type : 'gym');
+/** Colour family for a type: custom types (and older "Other gym" plans) share the "gym" colour. */
+export const typeFamily = (type) => (['push', 'pull', 'legs', 'upper', 'lower', 'cardio', 'rest'].includes(type) ? type : 'gym');
 export function typeLabel(type, customTypes = []) {
   if (!type) return '';
   if (type.startsWith('custom:')) return customTypes.find((c) => 'custom:' + c.id === type)?.name || 'Gym';
+  if (type === 'gym') return 'Gym'; // older plans made with "Other gym", and unplanned gym days
   return DAY_TYPES.find((d) => d.key === type)?.label || type;
 }
 /** Short label for calendar cells. */
@@ -179,13 +180,15 @@ export function currentSchedule(plans, today) {
  */
 export function dayStatus(date, today, plan, entries, opts = {}) {
   const hasGym = entries.some((e) => e.type === 'gym' && e.date === date);
+  const hasCardio = entries.some((e) => e.date === date && e.type !== 'gym' && e.type !== 'steps');
+  const didIt = plan?.type === 'cardio' ? hasCardio : hasGym;
   if (!plan) return hasGym ? { type: 'gym', status: 'completed', items: [], planned: false } : null;
   if (plan.type === 'rest') return { type: 'rest', status: 'rest', items: [], planned: true };
   const range = { start: date, end: date };
   const items = plan.items.map((it) => ({ item: it, ...evalTarget(it, entries, range, opts) }));
   let status;
   if (date > today) status = 'planned';
-  else if (!items.length) status = hasGym ? 'completed' : date < today ? 'missed' : 'planned';
+  else if (!items.length) status = didIt ? 'completed' : date < today ? 'missed' : 'planned';
   else if (items.every((i) => i.met)) status = 'completed';
   else if (items.some((i) => i.done > 0)) status = 'partial';
   else status = date < today ? 'missed' : 'planned';

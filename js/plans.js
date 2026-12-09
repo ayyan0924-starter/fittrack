@@ -1,4 +1,4 @@
-// Weekly schedule (Push / Pull / Legs / Other gym / custom / Rest per weekday), single-date changes
+// Weekly schedule (Push / Pull / Legs / Upper / Lower / Cardio / custom / Rest per weekday), single-date changes
 // and workout templates. Everything is copied, never referenced, so editing a template or the
 // schedule never rewrites what a past day was planned as.
 import { h, todayStr, fmtDate, toast, openSheet, uid, addDays, startOfWeek, field } from './util.js';
@@ -23,6 +23,7 @@ const itemsSummary = (items) => (items?.length ? items.map((t) => `${targetTitle
 /** Type choices for selects. */
 function typeOptions(current, { allowNone = true } = {}) {
   const opts = DAY_TYPES.filter((d) => d.key !== 'rest').map((d) => [d.key, d.label]);
+  if (current === 'gym') opts.push(['gym', 'Gym']); // keep older "Other gym" plans selectable as they are
   for (const c of customTypes()) if (!c.deleted || 'custom:' + c.id === current) opts.push(['custom:' + c.id, c.name]);
   opts.push(['rest', 'Rest']);
   if (allowNone) opts.unshift(['', 'No plan']);
@@ -216,7 +217,7 @@ function dayTypesSheet(ctx) {
   const draw = () => {
     const list = customTypes().filter((c) => !c.deleted);
     body.replaceChildren(
-      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Upper, Lower, Other gym and Rest. Your own day types use the “Other gym” colour and show their name.'),
+      h('p', { class: 'muted small' }, 'Built in: Push, Pull, Legs, Upper, Lower, Cardio and Rest. Your own day types share one colour and show their name.'),
       ...list.map((c) => {
         const inp = h('input', { type: 'text', name: 'dt_name', value: c.name, 'aria-label': 'Day type name', maxlength: 24 });
         inp.addEventListener('change', async () => {
@@ -243,7 +244,7 @@ function dayTypesSheet(ctx) {
     ev.preventDefault();
     const name = addInp.value.trim();
     if (!name) return;
-    const taken = [...DAY_TYPES.map((d) => d.label), ...customTypes().filter((c) => !c.deleted).map((c) => c.name)];
+    const taken = ['Gym', ...DAY_TYPES.map((d) => d.label), ...customTypes().filter((c) => !c.deleted).map((c) => c.name)];
     if (taken.some((t) => t.toLowerCase() === name.toLowerCase())) { alert('That day type already exists.'); return; }
     await setSetting('dayTypes', [...customTypes(), { id: uid(), name }]); addInp.value = ''; draw(); ctx.rerender();
   });

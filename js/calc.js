@@ -161,3 +161,44 @@ export function toCSV(rows, columns) {
   const body = rows.map((r) => columns.map((c) => csvCell(typeof c.get === 'function' ? c.get(r) : r[c.key])).join(','));
   return [head, ...body].join('\r\n');
 }
+
+// ---------- period summary for the Home dashboard ----------
+/**
+ * Everything logged in a date range, grouped by category:
+ * gym (sets by muscle group), cardio (per activity: km, minutes, kcal), steps, active days.
+ */
+export function periodSummary(entries, range, { stepsActive = 10000 } = {}) {
+  const list = entries.filter((e) => inRange(e, range));
+  const gym = { sets: 0, days: new Set(), exercises: new Set(), byGroup: new Map() };
+  const cardio = { km: 0, min: 0, kcal: 0, sessions: 0, byActivity: new Map() };
+  const steps = { total: 0, days: 0, hit: 0 };
+  for (const e of list) {
+    if (e.type === 'gym') {
+      const n = Array.isArray(e.setList) ? e.setList.length : Number(e.sets) || 0;
+      gym.sets += n; gym.days.add(e.date); gym.exercises.add(e.exerciseId || e.exercise);
+      const g = e.groupId || '';
+      gym.byGroup.set(g, (gym.byGroup.get(g) || 0) + n);
+    } else if (e.type === 'steps') {
+      steps.total += e.steps || 0; steps.days++; if ((e.steps || 0) >= stepsActive) steps.hit++;
+    } else {
+      const k = activityKey(e);
+      const a = cardio.byActivity.get(k) || { key: k, entry: e, km: 0, min: 0, kcal: 0, n: 0 };
+      a.km += e.distance || 0; a.min += e.duration || 0; a.kcal += e.calories || 0; a.n++;
+      cardio.byActivity.set(k, a);
+      cardio.km += e.distance || 0; cardio.min += e.duration || 0; cardio.kcal += e.calories || 0; cardio.sessions++;
+    }
+  }
+  return { gym, cardio, steps, active: activeDates(list, stepsActive) };
+}
+/** The same stretch of the previous period (e.g. Mon–Wed last week when today is Wed). */
+export function previousRange(period, range, today) {
+  const end = today < range.end ? today : range.end;
+  const len = daysBetween(range.start, end);
+  const start = period === 'daily' ? addDays(range.start, -1) : period === 'weekly' ? addDays(range.start, -7) : addMonthsStr(range.start, -1);
+  return { start, end: addDays(start, len) };
+}
+function addMonthsStr(s, n) {
+  const [y, m] = s.split('-').map(Number);
+  const d = new Date(y, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
+}

@@ -25,11 +25,15 @@ const SHOTS = process.env.SHOTS;
   await page.goto(url); await page.waitForSelector('#progress');
   check(await page.locator('.tabbar a[aria-current=page]').textContent() === 'Home', 'app opens on Home');
   const todayKm = (day(0) && (0 % 3 === 0 ? 5 : 0)) + 2; // run + walk today
-  check(/7/.test(await page.locator('#progress .tile').nth(1).textContent()), `today km tile = ${todayKm}`);
+  check(/7/.test(await page.locator('#progress .cat[data-cat=cardio] .cat-total').textContent()), `today cardio km = ${todayKm}`);
+  check(await page.locator('#progress .cat[data-cat=cardio] .cat-row', { hasText: 'Walk' }).count() === 1, 'cardio breaks down by activity (Walk row)');
+  check(await page.locator('#progress .cat').count() === 3, 'gym / cardio / steps categories shown');
   check(await page.locator('#progress .ring-card').count() === 1 && /Goal met/.test(await page.textContent('#progress .ring-card')), 'daily km goal ring shown & met');
   await page.click('.segmented button[data-value=weekly]');
   check(await page.locator('#progress .ring-card', { hasText: 'Gym days' }).count() === 1, 'weekly tab shows weekly goal rings');
-  check(await page.locator('#progress .tile').count() === 7, 'weekly tab adds gym days / active days tiles');
+  check(await page.locator('#progress .active-strip .ad').count() === 7, 'weekly tab shows 7-day active strip');
+  check(await page.locator('#progress .cat[data-cat=gym] .cat-row').count() >= 1, 'gym breaks down by muscle group');
+  check(await page.locator('#progress .tile').count() === 0, 'no raw metric tiles in progress card');
   await page.click('.segmented button[data-value=monthly]');
   check(/No monthly goals/.test(await page.textContent('#progress')), 'monthly tab prompts to add a goal');
   const st = await page.locator('#streaks .tile strong').allTextContents();
