@@ -83,7 +83,8 @@ const SHOTS = process.env.SHOTS;
   check(/Weekly/.test(goalTxt) && /Distance/.test(goalTxt), 'weekly goal shown (week so far)');
   check(/Bench press/.test(await page.textContent('#day-log')) && /4/.test(await page.textContent('#day-log')), 'that day’s logs listed');
   check(await page.getAttribute('#log-for-date', 'href') === '#/log/' + day(-1), '“Log for this date” links to that date');
-  check(await page.locator('#edit-day-plan').count() === 0, 'past plan cannot be changed');
+  check(await page.locator('#edit-day-plan').count() === 0, 'past plan targets cannot be changed');
+  check(await page.locator('#set-day-type').count() === 1, 'past day offers “Set day type”');
   if (SHOTS) await page.screenshot({ path: SHOTS + '/v3-day.png', fullPage: true });
 
   console.log('Earlier day keeps the old goal');
@@ -102,6 +103,15 @@ const SHOTS = process.env.SHOTS;
   await page.click('#main form button[type=submit]'); await page.waitForTimeout(300);
   const st = await page.evaluate(async (d) => (await import('./js/state.js')).state.entries.filter((e) => e.date === d).length, day(-3));
   check(st === 1, 'entry saved on the chosen past date');
+
+  console.log('Relabel a past day');
+  await page.goto(url + '#/day/' + day(-5)); await page.waitForSelector('#day-plan');
+  await page.click('#set-day-type'); await page.waitForSelector('.sheet [name=past_type]');
+  await page.selectOption('.sheet [name=past_type]', 'push'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  check(/Push/.test(await page.textContent('#day-plan .type-badge')) && /Completed/.test(await page.textContent('#day-status')), 'past unplanned gym day relabelled Push, still completed');
+  await page.goto(url + '#/'); await page.waitForSelector('#calendar');
+  c = await cellInfo(day(-5));
+  check(/t-push/.test(c.cls) && c.type === 'Push', 'calendar shows the past day as Push');
 
   console.log('Future date');
   await page.goto(url + '#/day/' + day(1)); await page.waitForSelector('#day-plan');

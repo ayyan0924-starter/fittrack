@@ -183,6 +183,25 @@ export function dayPlanSheet(ctx, date) {
   const sheet = openSheet(fmtDate(date, { weekday: 'long' }), form);
 }
 
+/** Past dates: relabel the day type only. Targets (and so the day's history) stay as they were. */
+export function dayTypeSheet(ctx, date) {
+  const own = state.plans.find((p) => p.kind === 'day' && p.date === date);
+  const cur = planFor(date, state.plans);
+  const sel = h('select', { name: 'past_type' }, typeOptions(cur?.type || ''));
+  const form = h('form', { class: 'form', novalidate: true },
+    h('label', { class: 'field' }, h('span', {}, 'Day type'), sel),
+    h('p', { class: 'muted small' }, 'Changes only the label for this past day. Its targets and logs stay as they were.'),
+    h('div', { class: 'btn-row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Save')));
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const type = sel.value;
+    if (!type) { if (own) await remove('plans', own.id); }
+    else await save('plans', { ...(own || {}), id: own?.id || 'day:' + date, kind: 'day', date, type, items: clone(cur?.items || []) });
+    sheet.close(); toast(`${fmtDate(date)} set to ${type ? label(type) : 'no plan'}`); ctx.rerender();
+  });
+  const sheet = openSheet(fmtDate(date, { weekday: 'long' }), form);
+}
+
 /** Edit one weekday of the repeating schedule. Saves a new schedule version from today. */
 function weekdaySheet(ctx, n) {
   const today = todayStr();

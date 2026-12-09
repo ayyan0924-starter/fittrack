@@ -6,7 +6,7 @@ import { periodRange, PERIODS } from './calc.js';
 import { evalTarget, planFor, dayStatus } from './strength.js';
 import { targetTitle, targetSpec, fmtTargetValue, fmtDone } from './targets.js';
 import { goalsOn, progressOf, goalSheet } from './goals.js';
-import { typeBadge, dayPlanSheet, label } from './plans.js';
+import { typeBadge, dayPlanSheet, dayTypeSheet, label } from './plans.js';
 import { entryRow, editEntrySheet, topbar } from './log.js';
 
 export const STATUS = {
@@ -46,7 +46,8 @@ export function render(main, ctx) {
   // Plan
   const planCard = h('div', { class: 'card', id: 'day-plan' },
     h('div', { class: 'card-head' }, h('h2', { class: 'card-title' }, 'Plan'),
-      date >= today ? h('button', { class: 'btn small', type: 'button', id: 'edit-day-plan', onclick: () => dayPlanSheet(ctx, date) }, 'Change') : null),
+      date >= today ? h('button', { class: 'btn small', type: 'button', id: 'edit-day-plan', onclick: () => dayPlanSheet(ctx, date) }, 'Change')
+        : h('button', { class: 'btn small', type: 'button', id: 'set-day-type', onclick: () => dayTypeSheet(ctx, date) }, 'Set day type')),
     h('div', { class: 'day-status' }, typeBadge(plan?.type || (st?.type === 'gym' && !st.planned ? 'gym' : null)),
       st ? h('span', { class: `status-pill s-${st.status}`, id: 'day-status' }, `${STATUS[st.status].sym} ${st.planned ? STATUS[st.status].text : 'Unplanned gym day'}`.trim()) : null,
       plan ? h('span', { class: 'muted small' }, own ? (own.template ? `from template “${own.template}”` : 'changed for this date') : 'from weekly schedule') : null),
