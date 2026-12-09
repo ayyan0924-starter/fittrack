@@ -24,8 +24,8 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   planned muscle groups, exercises or cardio. Change a single date without touching the schedule.
 - **Templates**: create, edit, duplicate and delete workout templates; apply one to any date
   (replace or add) or load it into a weekday. Editing a template never changes past days.
-- **Calendar & day view**: past and future dates, each day type in its own colour *and* label, Past days can be relabelled (Set day type) without changing their targets.
-  with planned (outline), completed (✓ filled), partly done (◐ half-filled) and missed (✕ dashed).
+- **Calendar & day view**: past and future dates, each day type in its own colour *and* label,
+  with planned (outline), completed (✓ filled), partly done (◐ half-filled) and missed (✕ dashed). Past days can be relabelled (Set day type) without changing their targets.
   Tap any date to see its plan, its goals as they were that day (target · done · remaining) and its log.
 - **Body**: current and goal weight; measurements in cm with dated history.
 - **Home**: today's plan; a progress dashboard for today / this week / this month split into Gym (sets per muscle group), Cardio (km and time per activity) and Steps, with active days and a comparison to the same point last period; goal rings; streaks; calendar.
