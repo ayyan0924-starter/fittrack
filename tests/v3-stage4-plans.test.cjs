@@ -1,6 +1,6 @@
 // v3 stage 4: weekly schedule (Push/Pull/Legs/Other/custom/Rest + planned targets), versioned from
 // today; changing a single date; templates (create/edit/duplicate/delete/apply/load into weekday).
-const { setup, check, finish, seed, day } = require('./helpers.cjs');
+const { setup, check, finish, seed, pickType, day } = require('./helpers.cjs');
 const fs = require('fs');
 const SHOTS = process.env.SHOTS;
 (async () => {
@@ -28,8 +28,8 @@ const SHOTS = process.env.SHOTS;
 
   console.log('Change one weekday (new version from today)');
   const tmr = day(1), n = await wd(tmr);
-  await page.click(`#weekly-schedule [data-weekday="${n}"]`); await page.waitForSelector(top + '[name=plan_type]');
-  await page.selectOption(top + '[name=plan_type]', 'pull');
+  await page.click(`#weekly-schedule [data-weekday="${n}"]`); await page.waitForSelector(top + '.type-picker');
+  await pickType(page, top, 'pull');
   await page.click(top + '[aria-label="Remove Chest sets"]');
   await page.click(top + '#add-item'); await page.waitForSelector(top + '[name=t_kind]');
   await page.selectOption(top + '[name=t_kind]', 'group'); await page.fill(top + '[name=t_gsets_back]', '12');
@@ -50,27 +50,27 @@ const SHOTS = process.env.SHOTS;
   check((await S('return st.state.settings.dayTypes.length')) === 1, 'duplicate of built-in “Push” refused');
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const n2 = await wd(day(2));
-  await page.click(`#weekly-schedule [data-weekday="${n2}"]`); await page.waitForSelector(top + '[name=plan_type]');
-  const opts = await page.locator(top + '[name=plan_type] option').allTextContents();
+  await page.click(`#weekly-schedule [data-weekday="${n2}"]`); await page.waitForSelector(top + '.type-picker');
+  const opts = await page.locator(top + '.type-chip').allTextContents();
   check(['No plan', 'Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Cardio', 'Arms', 'Rest'].every((o) => opts.includes(o)) && !opts.includes('Other gym'), 'all day types + custom offered: ' + opts.join(', '));
-  check(await page.locator(top + '[name=plan_type] optgroup[label="Muscle group"] option').count() >= 1, 'muscle groups offered as day types');
+  check(await page.locator(top + '.chip-sec[data-sec="Muscle group"] .type-chip').count() >= 1, 'muscle groups offered as day types');
   const upId = await S('return "custom:" + st.state.settings.dayTypes[0].id');
-  await page.selectOption(top + '[name=plan_type]', upId); await submit();
+  await pickType(page, top, upId); await submit();
   const upRow = page.locator(`#weekly-schedule [data-weekday="${n2}"] .type-badge`);
   check(await upRow.textContent() === 'Arms' && /t-gym/.test(await upRow.getAttribute('class')), 'custom type shows its name in the shared gym colour');
   // Rest day
   const n3 = await wd(day(3));
-  await page.click(`#weekly-schedule [data-weekday="${n3}"]`); await page.waitForSelector(top + '[name=plan_type]');
-  await page.selectOption(top + '[name=plan_type]', 'rest');
+  await page.click(`#weekly-schedule [data-weekday="${n3}"]`); await page.waitForSelector(top + '.type-picker');
+  await pickType(page, top, 'rest');
   check(await page.locator(top + '#plan-items').isHidden(), 'rest day has no targets');
   await submit();
   check((await planOn(day(3))).type === 'rest', 'rest day saved');
   check(await S('return st.state.plans.filter((x) => x.kind === "schedule").length') === 2, 'more edits today update the same version');
 
   console.log('Change a single date without changing the schedule');
-  await page.click(`[data-week="This week"] [data-date="${day(0)}"]`); await page.waitForSelector(top + '[name=plan_type]');
+  await page.click(`[data-week="This week"] [data-date="${day(0)}"]`); await page.waitForSelector(top + '.type-picker');
   check(/From the weekly schedule/.test(await page.textContent(top)), 'explains where the plan comes from');
-  await page.selectOption(top + '[name=plan_type]', 'legs');
+  await pickType(page, top, 'legs');
   await page.click(top + '[aria-label="Remove Chest sets"]');
   await page.click(top + '#add-item'); await page.selectOption(top + '[name=t_kind]', 'group'); await page.fill(top + '[name=t_gsets_legs]', '9'); await submit();
   await submit();
@@ -83,7 +83,7 @@ const SHOTS = process.env.SHOTS;
   check((await planOn(day(0))).type === 'push', 'reset: back to the weekly schedule');
   // A future date via the date picker; "No plan" on one date
   await page.click('#change-date'); await page.fill(top + '[name=plan_date]', day(10)); await submit();
-  await page.selectOption(top + '[name=plan_type]', ''); await submit();
+  await pickType(page, top, ''); await submit();
   check((await planOn(day(10))) === null && (await S('return st.state.plans.some((x) => x.date === args[0] && x.type === null)', day(10))), 'one date can be set to “No plan”');
   await page.click('#change-date'); await page.fill(top + '[name=plan_date]', day(-2)); await submit();
   check(/today or a later date/.test(await page.textContent(top + '.form-error')), 'past dates cannot be re-planned');
@@ -96,7 +96,7 @@ const SHOTS = process.env.SHOTS;
   check(/name/.test(await page.textContent(top + '.form-error')), 'name required');
   await page.fill(top + '[name=tpl_name]', 'Push A'); await submit();
   check(/at least one target/.test(await page.textContent(top + '.form-error')), 'at least one target required');
-  await page.selectOption(top + '[name=tpl_type]', 'push');
+  await pickType(page, top, 'push');
   await page.click(top + '#add-item'); await page.selectOption(top + '[name=t_kind]', 'group'); await page.fill(top + '[name=t_gsets_chest]', '8'); await page.fill(top + '[name=t_gsets_back]', '6'); await submit();
   check(await page.locator(top + '.plan-item').count() === 2, 'two muscle groups added to the template at once');
   await page.click(top + '[aria-label="Remove Back sets"]');
@@ -151,12 +151,28 @@ const SHOTS = process.env.SHOTS;
 
   console.log('Muscle-group day type for today');
   await page.goto(url + '#/day/today'); await page.waitForSelector('#edit-day-plan');
-  await page.click('#edit-day-plan'); await page.waitForSelector(top + '[name=plan_type]');
-  const mg = await page.locator(top + '[name=plan_type] optgroup[label="Muscle group"] option').allTextContents();
+  await page.click('#edit-day-plan'); await page.waitForSelector(top + '.type-picker');
+  const mg = await page.locator(top + '.chip-sec[data-sec="Muscle group"] .type-chip').allTextContents();
   check(mg.includes('Chest') && mg.includes('Back') && !mg.includes('Legs'), 'each muscle group listed (Legs stays a split): ' + mg.join(', '));
-  await page.selectOption(top + '[name=plan_type]', 'group:chest'); await submit();
+  await pickType(page, top, 'group:chest'); await submit();
   check(await page.textContent('#day-plan .type-badge') === 'Chest', 'today planned as a Chest day');
   await page.goto(url + '#/'); await page.waitForSelector('#calendar');
   check(/Chest/.test(await page.textContent(`#calendar a.day[data-date="${day(0)}"]`)), 'calendar shows “Chest” for today');
+
+  console.log('Several day types on one day');
+  await page.goto(url + '#/day/today'); await page.waitForSelector('#edit-day-plan');
+  await page.click('#edit-day-plan'); await page.waitForSelector(top + '.type-picker');
+  await page.click(top + '.type-chip[data-type="group:back"]'); await page.click(top + '.type-chip[data-type="cardio"]');
+  check(/Chest \+ Back \+ Cardio/.test(await page.textContent(top + '.type-summary')), 'picker adds types (Chest + Back + Cardio)');
+  await page.click(top + '.type-chip[data-type="rest"]');
+  check(await page.textContent(top + '.type-summary') === 'Selected: Rest', 'Rest stands alone (clears the others)');
+  await pickType(page, top, 'group:chest+group:back'); await submit();
+  const pt = await S(`return st.state.plans.find((p) => p.date === '${day(0)}').type`);
+  check(pt === 'group:chest+group:back', 'saved as combined type: ' + pt);
+  check(await page.locator('#day-plan .type-badge').allTextContents().then((t) => t.join(',')) === 'Chest,Back', 'day view shows a badge per type');
+  await page.goto(url + '#/'); await page.waitForSelector('#calendar');
+  const cellTxt = await page.textContent(`#calendar a.day[data-date="${day(0)}"]`);
+  const cellAria = await page.getAttribute(`#calendar a.day[data-date="${day(0)}"]`, 'aria-label');
+  check(/Chest \+1/.test(cellTxt) && /Chest \+ Back/.test(cellAria), `calendar cell “Chest +1”, full names read out (${cellAria})`);
   finish(errors); await close();
 })();

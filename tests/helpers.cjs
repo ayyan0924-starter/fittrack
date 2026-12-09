@@ -102,3 +102,11 @@ async function importBackup(page, url, data, mode = 'replace') {
   await page.waitForTimeout(400);
 }
 Object.assign(module.exports, { serveRoots, extractRelease, launch, importBackup });
+
+/** Pick day types in a type picker (value: "" for none, or types joined with "+"). */
+async function pickType(page, scope, value) {
+  const base = `${scope} .type-picker`;
+  await page.click(`${base} .type-chip[data-type=""]`);
+  for (const v of String(value).split('+').filter(Boolean)) await page.click(`${base} .type-chip[data-type="${v}"]`);
+}
+module.exports.pickType = pickType;

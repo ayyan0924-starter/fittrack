@@ -260,5 +260,13 @@ t('muscle-group day types: label and completion', () => {
   const E = [{ type: 'gym', date: '2026-12-05', groupId: 'c', setList: [{}] }, { type: 'gym', date: '2026-12-04', groupId: 'b', setList: [{}] }];
   assert.equal(s.dayStatus('2026-12-05', '2026-12-08', { type: 'group:c', items: [] }, E).status, 'completed');
   assert.equal(s.dayStatus('2026-12-04', '2026-12-08', { type: 'group:c', items: [] }, E).status, 'missed'); // back work isn't a chest day
+  // several types on one day
+  assert.equal(s.typeLabel('group:c+cardio', [], [{ id: 'c', name: 'Chest' }]), 'Chest + Cardio');
+  assert.equal(s.typeFamily('cardio+group:c'), 'cardio');
+  assert.deepEqual(s.splitType('push+cardio'), ['push', 'cardio']); assert.equal(s.joinTypes(['push', 'push', 'cardio']), 'push+cardio');
+  assert.equal(s.dayStatus('2026-12-05', '2026-12-08', { type: 'group:c+group:b', items: [] }, E).status, 'partial'); // chest yes, back no
+  assert.equal(s.dayStatus('2026-12-05', '2026-12-08', { type: 'group:c+gym', items: [] }, E).status, 'completed');
+  const m = s.remapLibrary({ groups: [], plans: [{ id: 'p', kind: 'day', type: 'group:old+cardio', items: [] }] }, new Map([['old', 'new']]), new Map());
+  assert.equal(m.data.plans[0].type, 'group:new+cardio');
 });
 console.log(`\n${n} strength unit tests passed`);

@@ -1,6 +1,6 @@
 // v3 stage 5: calendar (past + future, type colour AND label, planned/completed/partial/missed)
 // and the day view (plan, goals as they were that day: target · done · remaining, log).
-const { setup, check, finish, seed, day } = require('./helpers.cjs');
+const { setup, check, finish, seed, pickType, day } = require('./helpers.cjs');
 const fs = require('fs');
 const SHOTS = process.env.SHOTS;
 (async () => {
@@ -106,8 +106,8 @@ const SHOTS = process.env.SHOTS;
 
   console.log('Relabel a past day');
   await page.goto(url + '#/day/' + day(-5)); await page.waitForSelector('#day-plan');
-  await page.click('#set-day-type'); await page.waitForSelector('.sheet [name=past_type]');
-  await page.selectOption('.sheet [name=past_type]', 'push'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  await page.click('#set-day-type'); await page.waitForSelector('.sheet .type-picker');
+  await pickType(page, '.sheet', 'push'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   check(/Push/.test(await page.textContent('#day-plan .type-badge')) && /Completed/.test(await page.textContent('#day-status')), 'past unplanned gym day relabelled Push, still completed');
   await page.goto(url + '#/'); await page.waitForSelector('#calendar');
   c = await cellInfo(day(-5));
@@ -117,8 +117,8 @@ const SHOTS = process.env.SHOTS;
   await page.goto(url + '#/day/' + day(1)); await page.waitForSelector('#day-plan');
   check(/Planned/.test(await page.textContent('#day-status')) && /Target 9 sets/.test(await page.textContent('#day-plan')), 'future plan with target');
   check(await page.locator('#log-for-date').count() === 0, 'no logging in the future');
-  await page.click('#edit-day-plan'); await page.waitForSelector('.sheet [name=plan_type]');
-  await page.selectOption('.sheet [name=plan_type]', 'rest'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  await page.click('#edit-day-plan'); await page.waitForSelector('.sheet .type-picker');
+  await pickType(page, '.sheet', 'rest'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   check(/Rest/.test(await page.textContent('#day-plan .type-badge')), 'future date changed from its day view');
   await page.goto(url + '#/day/today'); await page.waitForSelector('#day-plan');
   check(await page.locator('#go-today').count() === 0 && /Today/.test(await page.textContent('.day-nav')), '#/day/today works');

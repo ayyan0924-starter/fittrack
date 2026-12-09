@@ -142,10 +142,15 @@ export const DAY_TYPES = [
   { key: 'upper', label: 'Upper' }, { key: 'lower', label: 'Lower' },
   { key: 'cardio', label: 'Cardio' }, { key: 'rest', label: 'Rest' },
 ];
-/** Colour family for a type: custom types (and older "Other gym" plans) share the "gym" colour. */
-export const typeFamily = (type) => (['push', 'pull', 'legs', 'upper', 'lower', 'cardio', 'rest'].includes(type) ? type : 'gym');
+/** A day can have several types (e.g. Chest + Triceps), stored joined with "+". */
+export const splitType = (type) => (type ? String(type).split('+').filter(Boolean) : []);
+export const joinTypes = (list) => [...new Set(list.filter(Boolean))].join('+') || null;
+/** Colour family for a type (the first one for combined days): custom types (and older "Other gym" plans) share the "gym" colour. */
+export const typeFamily = (type) => { const t = splitType(type)[0]; return ['push', 'pull', 'legs', 'upper', 'lower', 'cardio', 'rest'].includes(t) ? t : 'gym'; };
 export function typeLabel(type, customTypes = [], groups = []) {
   if (!type) return '';
+  const parts = splitType(type);
+  if (parts.length > 1) return parts.map((p) => typeLabel(p, customTypes, groups)).join(' + ');
   if (type.startsWith('custom:')) return customTypes.find((c) => 'custom:' + c.id === type)?.name || 'Gym';
   if (type.startsWith('group:')) return groups.find((g) => 'group:' + g.id === type)?.name || 'Gym';
   if (type === 'gym') return 'Gym'; // older plans made with "Other gym", and unplanned gym days
@@ -182,15 +187,17 @@ export function currentSchedule(plans, today) {
 export function dayStatus(date, today, plan, entries, opts = {}) {
   const hasGym = entries.some((e) => e.type === 'gym' && e.date === date);
   const hasCardio = entries.some((e) => e.date === date && e.type !== 'gym' && e.type !== 'steps');
-  const gid = plan?.type?.startsWith('group:') ? plan.type.slice(6) : null;
-  const didIt = plan?.type === 'cardio' ? hasCardio : gid ? entries.some((e) => e.type === 'gym' && e.date === date && e.groupId === gid) : hasGym;
+  // Without targets, each day type counts as done when it was trained: cardio by any cardio, a muscle group by its sets, the rest by any gym log.
+  const doneParts = splitType(plan?.type).map((t) => (t === 'cardio' ? hasCardio
+    : t.startsWith('group:') ? entries.some((e) => e.type === 'gym' && e.date === date && e.groupId === t.slice(6)) : hasGym));
+  const didIt = doneParts.length > 0 && doneParts.every(Boolean), didSome = doneParts.some(Boolean);
   if (!plan) return hasGym ? { type: 'gym', status: 'completed', items: [], planned: false } : null;
   if (plan.type === 'rest') return { type: 'rest', status: 'rest', items: [], planned: true };
   const range = { start: date, end: date };
   const items = plan.items.map((it) => ({ item: it, ...evalTarget(it, entries, range, opts) }));
   let status;
   if (date > today) status = 'planned';
-  else if (!items.length) status = didIt ? 'completed' : date < today ? 'missed' : 'planned';
+  else if (!items.length) status = didIt ? 'completed' : didSome ? 'partial' : date < today ? 'missed' : 'planned';
   else if (items.every((i) => i.met)) status = 'completed';
   else if (items.some((i) => i.done > 0)) status = 'partial';
   else status = date < today ? 'missed' : 'planned';
@@ -337,7 +344,8 @@ export function remapLibrary(data, gMap, xMap) {
   const outEntries = entries.map((e) => { const n = fix(e); if (n !== e) put.entries.push(n); return n; });
   const outGoals = goals.map((g) => { const n = fix(g); if (n !== g) put.goals.push(n); return n; });
   // A plan/template whose day type is a merged muscle group follows it too.
-  const fixType = (t) => (typeof t === 'string' && t.startsWith('group:') && gMap.has(t.slice(6)) ? 'group:' + gMap.get(t.slice(6)) : t);
+  const fixPart = (t) => (t.startsWith('group:') && gMap.has(t.slice(6)) ? 'group:' + gMap.get(t.slice(6)) : t);
+  const fixType = (t) => { if (typeof t !== 'string' || !t.includes('group:')) return t; const n = joinTypes(splitType(t).map(fixPart)); return n === t ? t : n; };
   const fixDay = (d) => { const [it, c] = fixItems(d.items); const ty = fixType(d.type); return c || ty !== d.type ? { ...d, items: it, type: ty } : d; };
   const outPlans = plans.map((p) => {
     if (p.kind === 'schedule') {

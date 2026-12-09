@@ -4,7 +4,7 @@ import { periodRange, activeDates, streaks, PERIODS, periodSummary, previousRang
 import { goalRingCard } from './rings.js';
 import { goalSheet, goalsOn, progressOf } from './goals.js';
 import { topbar } from './log.js';
-import { planFor, dayStatus, typeFamily } from './strength.js';
+import { planFor, dayStatus, typeFamily, splitType } from './strength.js';
 import { typeBadge, label } from './plans.js';
 import { STATUS, targetLine } from './day.js';
 
@@ -147,12 +147,14 @@ function calendarCard(ctx, today) {
     const isActive = active.has(d);
     if (st && counts[st.status] != null && st.planned) counts[st.status]++;
     const fam = st ? typeFamily(st.type) : null;
-    const lbl = st ? (st.planned ? label(st.type) : 'Gym') : '';
+    const full = st ? (st.planned ? label(st.type) : 'Gym') : '';
+    const parts = st?.planned ? splitType(st.type) : [];
+    const lbl = parts.length > 1 ? `${label(parts[0])} +${parts.length - 1}` : full; // e.g. "Chest +1"; full names in aria-label
     const statusTxt = st ? (st.planned ? STATUS[st.status].text : 'Unplanned gym day') : isActive ? 'Active, nothing planned' : d > today ? 'Nothing planned' : 'Nothing logged';
     const cls = ['day', fam && 't-' + fam, st && 's-' + (st.planned ? st.status : 'completed'), d === today && 'today', d > today && 'future'].filter(Boolean).join(' ');
     grid.append(h('a', {
       class: cls, href: `#/day/${d}`, dataset: { date: d, status: st ? (st.planned ? st.status : 'unplanned') : '' },
-      'aria-label': `${fmtDate(d, { weekday: true })}: ${lbl ? lbl + ', ' : ''}${statusTxt}`,
+      'aria-label': `${fmtDate(d, { weekday: true })}: ${full ? full + ', ' : ''}${statusTxt}`,
     },
     h('span', { class: 'cal-num' }, String(parseDate(d).getDate())),
     h('span', { class: 'cal-type' + (lbl.length > 7 ? ' long' : ''), 'aria-hidden': 'true' }, lbl),

@@ -20,7 +20,7 @@ No backend, no account, no tracking. Everything is stored on your phone in Index
   calories, steps, gym days or active days. A set counts when its reps and weight are at or above
   the target. Sets count toward both the exercise and its muscle group. Changing or deleting a
   goal applies from today; past days keep the goal they had.
-- **Week plan**: give each weekday Push, Pull, Legs, Upper, Lower, a single muscle group (Chest, Back, Shoulders, …), Cardio, your own day types or Rest, with
+- **Week plan**: give each weekday one or more of Push, Pull, Legs, Upper, Lower, muscle groups (Chest, Back, Shoulders, …), Cardio, your own day types or Rest, with
   planned muscle groups, exercises or cardio. Change a single date without touching the schedule.
 - **Templates**: create, edit, duplicate and delete workout templates; apply one to any date
   (replace or add) or load it into a weekday. Editing a template never changes past days.

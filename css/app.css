@@ -368,3 +368,18 @@ a.card.today-plan { display: block; color: var(--text); text-decoration: none; }
 .ad.future i { opacity: 0.45; }
 .goal-sub { margin-top: 14px; }
 .sub-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-2); margin: 0 0 8px; font-weight: 700; }
+
+/* Day-type picker: tap one or more chips */
+.type-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.type-picker { gap: 8px; }
+.chip-sec { display: flex; flex-direction: column; gap: 6px; }
+.chip-sec-title { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); }
+.chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.type-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px 6px 10px; border-radius: 999px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.type-chip::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tc, var(--t-rest)); }
+.type-chip.t-none::before { background: transparent; border: 1.5px dashed var(--text-2); width: 7px; height: 7px; }
+.type-chip.on { border-color: var(--tc, var(--text-2)); background: var(--surface-2); background: color-mix(in srgb, var(--tc, var(--text-2)) 14%, var(--surface)); }
+.type-chip.on::after { content: "✓"; font-size: 12px; font-weight: 800; margin-left: 2px; }
+.type-chip.t-none { --tc: var(--text-2); }
+.type-summary { font-weight: 600; color: var(--text); }
