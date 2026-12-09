@@ -383,3 +383,13 @@ a.card.today-plan { display: block; color: var(--text); text-decoration: none; }
 .type-chip.on::after { content: "✓"; font-size: 12px; font-weight: 800; margin-left: 2px; }
 .type-chip.t-none { --tc: var(--text-2); }
 .type-summary { font-weight: 600; color: var(--text); }
+/* Calendar: a day with several types lists each on its own line */
+.cal-types { display: flex; flex-direction: column; align-items: stretch; gap: 1px; width: 100%; padding: 0 2px; }
+.cal-tl { display: flex; align-items: center; gap: 2px; font-size: 8.5px; font-weight: 750; line-height: 1.15; letter-spacing: -0.2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cal-tl { justify-content: center; }
+.cal-types.dots .cal-tl { justify-content: flex-start; }
+.cal-types:not(.dots) .cal-tl::before { display: none; }
+.cal-tl::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--tc); }
+.cal-tl.more { color: var(--text-2); justify-content: center; }
+.cal-tl.more::before { display: none; }

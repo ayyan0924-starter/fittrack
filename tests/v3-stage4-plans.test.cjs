@@ -173,6 +173,6 @@ const SHOTS = process.env.SHOTS;
   await page.goto(url + '#/'); await page.waitForSelector('#calendar');
   const cellTxt = await page.textContent(`#calendar a.day[data-date="${day(0)}"]`);
   const cellAria = await page.getAttribute(`#calendar a.day[data-date="${day(0)}"]`, 'aria-label');
-  check(/Chest \+1/.test(cellTxt) && /Chest \+ Back/.test(cellAria), `calendar cell “Chest +1”, full names read out (${cellAria})`);
+  check(await page.locator(`#calendar a.day[data-date="${day(0)}"] .cal-tl`).allTextContents().then((t) => t.join(',')) === 'Chest,Back' && /Chest \+ Back/.test(cellAria), `calendar cell lists each type (${cellAria})`);
   finish(errors); await close();
 })();

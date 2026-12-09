@@ -134,6 +134,10 @@ function streakCard(today) {
     current && !active.has(today) ? h('p', { class: 'muted small', style: 'margin:10px 0 0' }, 'Log something today to keep your streak going.') : null);
 }
 
+/** Short names so several types fit in one calendar cell (full names stay in the aria-label). */
+const SHORT = { shoulders: 'Shldr', triceps: 'Tris', forearms: 'Forearm', hamstrings: 'Hams', abdominals: 'Abs', glutes: 'Glutes' };
+const calShort = (name) => SHORT[name.toLowerCase()] || (name.length > 7 ? name.slice(0, 6) + '.' : name);
+
 function calendarCard(ctx, today) {
   const active = activeDates(state.entries, state.settings.stepsActive);
   const start = calMonth, end = endOfMonth(start);
@@ -149,7 +153,7 @@ function calendarCard(ctx, today) {
     const fam = st ? typeFamily(st.type) : null;
     const full = st ? (st.planned ? label(st.type) : 'Gym') : '';
     const parts = st?.planned ? splitType(st.type) : [];
-    const lbl = parts.length > 1 ? `${label(parts[0])} +${parts.length - 1}` : full; // e.g. "Chest +1"; full names in aria-label
+    const lbl = full;
     const statusTxt = st ? (st.planned ? STATUS[st.status].text : 'Unplanned gym day') : isActive ? 'Active, nothing planned' : d > today ? 'Nothing planned' : 'Nothing logged';
     const cls = ['day', fam && 't-' + fam, st && 's-' + (st.planned ? st.status : 'completed'), d === today && 'today', d > today && 'future'].filter(Boolean).join(' ');
     grid.append(h('a', {
@@ -157,7 +161,12 @@ function calendarCard(ctx, today) {
       'aria-label': `${fmtDate(d, { weekday: true })}: ${full ? full + ', ' : ''}${statusTxt}`,
     },
     h('span', { class: 'cal-num' }, String(parseDate(d).getDate())),
-    h('span', { class: 'cal-type' + (lbl.length > 7 ? ' long' : ''), 'aria-hidden': 'true' }, lbl),
+    parts.length > 1
+      // Several types: one short line each (up to 3; more fold into "+N more"). Colour dots only when the colours differ.
+      ? h('span', { class: 'cal-types' + (new Set(parts.map(typeFamily)).size > 1 ? ' dots' : ''), 'aria-hidden': 'true' },
+        (parts.length > 3 ? parts.slice(0, 2) : parts).map((p) => h('span', { class: `cal-tl t-${typeFamily(p)}` }, calShort(label(p)))),
+        parts.length > 3 ? h('span', { class: 'cal-tl more' }, `+${parts.length - 2} more`) : null)
+      : h('span', { class: 'cal-type' + (lbl.length > 7 ? ' long' : ''), 'aria-hidden': 'true' }, lbl),
     h('span', { class: 'cal-sym', 'aria-hidden': 'true' }, st && st.status !== 'planned' && st.status !== 'rest' ? (st.planned ? STATUS[st.status].sym : '✓') : isActive ? '•' : '')));
   }
   const legend = h('div', { class: 'cal-legend', 'aria-hidden': 'true' },
