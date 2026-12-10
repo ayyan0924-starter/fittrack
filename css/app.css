@@ -393,3 +393,12 @@ a.card.today-plan { display: block; color: var(--text); text-decoration: none; }
 .cal-tl::before { content: ""; flex: none; width: 5px; height: 5px; border-radius: 50%; background: var(--tc); }
 .cal-tl.more { color: var(--text-2); justify-content: center; }
 .cal-tl.more::before { display: none; }
+/* Body: change since start, judged against the goal */
+.tile.good { background: color-mix(in srgb, var(--good) 12%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--good); }
+.tile.bad { background: color-mix(in srgb, var(--danger) 12%, var(--surface)); box-shadow: inset 0 0 0 1.5px var(--danger); }
+.tile.good strong, .tile.good em { color: var(--good); }
+.tile.bad strong, .tile.bad em { color: var(--danger); }
+.tile-note { display: block; margin-top: 2px; font-size: 12.5px; font-style: normal; font-weight: 700; }
+#since-start strong, #since-start > span { white-space: nowrap; }
+#since-start > span { font-size: 12px; }
+#since-start strong small { font-size: 15px; font-weight: 700; }

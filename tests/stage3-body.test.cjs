@@ -34,6 +34,16 @@ const SHOTS = process.env.SHOTS;
   await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
   check(/4\.1 kgto lose/.test(await page.textContent('#weight-card')), 'weight goal: 4.1 kg to lose');
   check((await row('waist'))[2] === '84' && /5\.5 ↓/.test((await row('waist'))[3]), 'waist goal 84, 5.5 to go');
+  const since = async () => ({ cls: await page.getAttribute('#since-start', 'class'), txt: await page.textContent('#since-start') });
+  let sc = await since();
+  check(/\bgood\b/.test(sc.cls) && /On track/.test(sc.txt), 'losing 2.4 kg toward a 78 kg goal shows green “On track”');
+  await page.click('#body-goals'); await page.waitForSelector('.sheet form');
+  await page.fill('.sheet [name=goal_weight]', '90'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
+  sc = await since();
+  check(/\bbad\b/.test(sc.cls) && /Off track/.test(sc.txt), 'same change with a 90 kg goal shows red “Off track”');
+  check(await page.evaluate(() => getComputedStyle(document.querySelector('#since-start strong')).color) !== await page.evaluate(() => getComputedStyle(document.querySelector('.tile strong')).color), 'change value is coloured');
+  await page.click('#body-goals'); await page.waitForSelector('.sheet form');
+  await page.fill('.sheet [name=goal_weight]', '78'); await page.click('.sheet button[type=submit]'); await page.waitForTimeout(300);
 
   console.log('Custom measurement');
   await page.click('#manage-meas'); await page.waitForSelector('.sheet [name=new_measure]');

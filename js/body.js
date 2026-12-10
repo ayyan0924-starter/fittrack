@@ -22,7 +22,7 @@ export function render(main, ctx) {
     h('div', { class: 'tiles' },
       tile(goals.weight != null ? fmtNum(goals.weight, 1) + ' kg' : '–', 'Goal'),
       ...[w && goals.weight != null ? weightToGo(w.value, goals.weight) : ['–', 'To goal']].map(([v, l]) => tile(v, l)),
-      tile(w && first && first.date !== w.date ? signed(w.value - first.weight) + ' kg' : '–', first ? 'Since ' + fmtDate(first.date) : 'Change')));
+      sinceTile(w, first, goals.weight)));
 
   // ---- measurements ----
   const table = h('table', {},
@@ -60,6 +60,19 @@ export function render(main, ctx) {
       ...extras.map((fn) => fn(ctx)), hist));
 }
 
+/** Change since the first weigh-in: green when it brought you closer to your goal, red when further away (said in words too). */
+function sinceTile(w, first, goal) {
+  if (!w || !first || first.date === w.date) return tile('–', first ? 'Since ' + fmtDate(first.date) : 'Change');
+  const t = tile([signed(w.value - first.weight), h('small', {}, ' kg')], 'Since ' + fmtDate(first.date));
+  t.id = 'since-start';
+  if (goal == null) return t;
+  const before = Math.abs(first.weight - goal), now = Math.abs(w.value - goal);
+  if (Math.abs(before - now) < 0.05) return t;
+  const good = now < before;
+  t.classList.add(good ? 'good' : 'bad');
+  t.append(h('em', { class: 'tile-note' }, good ? '✓ On track' : '✕ Off track'));
+  return t;
+}
 const tile = (v, label) => h('div', { class: 'tile' }, h('strong', {}, v), h('span', {}, label));
 const signed = (d) => (d > 0 ? '+' : d < 0 ? '−' : '±') + fmtNum(Math.abs(d), 1);
 function weightToGo(cur, goal) {
